@@ -202,8 +202,22 @@ case "$REQUEST_METHOD" in
                 
                 # Get router IP
                 ROUTER_IP=$(get_router_ip)
-                
-                json_success "{\"version\":\"$VERSION\",\"router_ip\":\"$ROUTER_IP\",\"system\":$SYSTEM,\"vpn\":$VPN,\"services\":$SERVICES,\"domains\":$DOMAINS,\"devices\":$DEVICES,\"configs\":$CONFIGS}"
+
+                # B53: the sing-box actually installed (not the one the installer meant to put).
+                # Asked once per binary: kept in RAM until /opt/bin/sing-box changes — running a
+                # 40 MB binary on every status poll would cost more than the answer is worth
+                SBV=""
+                if [ -x /opt/bin/sing-box ]; then
+                    SBC=/tmp/singbox-version.cache
+                    if [ -s "$SBC" ] && [ ! /opt/bin/sing-box -nt "$SBC" ]; then
+                        SBV=$(cat "$SBC")
+                    else
+                        SBV=$(/opt/bin/sing-box version 2>/dev/null | head -1 | awk '{print $3}' | tr -cd 'A-Za-z0-9.+_-')
+                        [ -n "$SBV" ] && printf '%s' "$SBV" > "$SBC"
+                    fi
+                fi
+
+                json_success "{\"version\":\"$VERSION\",\"singbox_version\":\"$SBV\",\"router_ip\":\"$ROUTER_IP\",\"system\":$SYSTEM,\"vpn\":$VPN,\"services\":$SERVICES,\"domains\":$DOMAINS,\"devices\":$DEVICES,\"configs\":$CONFIGS}"
                 ;;
                 
             system)

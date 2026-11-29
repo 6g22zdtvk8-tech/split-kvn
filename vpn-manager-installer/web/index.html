@@ -1384,7 +1384,23 @@
                                 <option value="reality">Reality</option>
                             </select>
                         </div>
-                        
+
+                        <div class="form-group">
+                            <label for="vless-fingerprint" data-i18n="configModal.fingerprint">Browser fingerprint (uTLS)</label>
+                            <select id="vless-fingerprint" name="vless_fingerprint">
+                                <option value="chrome">chrome</option>
+                                <option value="firefox">firefox</option>
+                                <option value="safari">safari</option>
+                                <option value="ios">ios</option>
+                                <option value="android">android</option>
+                                <option value="edge">edge</option>
+                                <option value="360">360</option>
+                                <option value="qq">qq</option>
+                                <option value="random">random</option>
+                                <option value="randomized">randomized</option>
+                            </select>
+                        </div>
+
                         <div id="vless-reality-options" class="reality-options hidden">
                             <div class="form-group">
                                 <label for="vless-public-key">Public Key <span class="required">*</span></label>
@@ -1393,6 +1409,14 @@
                             <div class="form-group">
                                 <label for="vless-short-id">Short ID</label>
                                 <input type="text" id="vless-short-id" name="vless_short_id" placeholder="Short ID (hex)">
+                            </div>
+                            <div class="form-group checkbox-group">
+                                <label class="checkbox">
+                                    <input type="checkbox" id="vless-mlkem" name="vless_mlkem">
+                                    <span class="checkmark"></span>
+                                    <span data-i18n="configModal.mlkem">New Reality (X25519MLKEM768)</span>
+                                </label>
+                                <small class="form-hint" data-i18n="configModal.mlkemHint">For servers on a newer Xray that do not connect with "reality verification failed". Use with the chrome fingerprint. Older servers may stop working with it — enable only where needed.</small>
                             </div>
                         </div>
                     </div>
@@ -1891,6 +1915,10 @@
                         <div class="info-row">
                             <span data-i18n="settings.version">Version:</span>
                             <span id="info-version">—</span>
+                        </div>
+                        <div class="info-row">
+                            <span data-i18n="settings.singboxVersion">sing-box engine:</span>
+                            <span id="info-singbox-version">—</span>
                         </div>
                         <div class="info-row">
                             <span data-i18n="settings.uptime">System uptime:</span>

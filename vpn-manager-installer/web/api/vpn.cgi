@@ -326,6 +326,10 @@ case "$REQUEST_METHOD" in
   \"transport_host\": \"$TRANSPORT_HOST\",
   \"transport_mode\": \"$TRANSPORT_MODE\",
   \"alpn\": \"$ALPN\""
+                    # B50: the new-Reality switch, only when the form sent it (true or false)
+                    MLKEM=$(printf '%s' "$POST_DATA" | jq -r 'if has("support_x25519mlkem768") then (.support_x25519mlkem768 == true | tostring) else "" end' 2>/dev/null)
+                    [ -n "$MLKEM" ] && CONFIG_JSON="$CONFIG_JSON,
+  \"support_x25519mlkem768\": $MLKEM"
                     ;;
                 vmess)
                     UUID=$(json_get_value "$POST_DATA" "uuid")
@@ -727,11 +731,14 @@ case "$REQUEST_METHOD" in
         # Save POST_DATA to temp file (for ash compatibility)
         echo "$POST_DATA" > "$TMP_POST"
         
-        # Merge current config with new data
+        # Merge current config with new data. A field missing from the request keeps its
+        # value (a partial PUT); an explicit false is kept as false.
+        # VLESS (B51): keys sent as public_key / short_id drop the old form's reality_* copies
         # WireGuard/AmneziaWG: the form sends every field, an emptied one as "" — it is
         # removed, not kept from before (a cleared pre-shared key or I1 must go away), and
         # the old "preshared_key" spelling gives way to "pre_shared_key" (B29)
         jq -s '.[1] as $post | .[0] * .[1] | .updated_at = "'"$NOW"'" | if .udp_over_tcp == false then del(.udp_over_tcp) else . end
+            | if (.protocol == "vless" and ($post | has("public_key"))) then del(.reality_public_key, .reality_short_id) else . end
             | if (.protocol == "wireguard" or .protocol == "amneziawg") then
                 (if ($post | has("pre_shared_key")) then del(.preshared_key) else . end)
                 | with_entries(select(.value != "" and .value != null))

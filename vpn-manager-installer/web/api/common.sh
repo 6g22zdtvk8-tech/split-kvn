@@ -1069,8 +1069,18 @@ generate_outbound_json() {
             local fp=$(json_get_value "$config_data" "fingerprint")
             local pbk=$(json_get_value "$config_data" "public_key")
             local sid=$(json_get_value "$config_data" "short_id")
+            # B51: the panel form used to save the keys as reality_public_key / reality_short_id
+            [ -n "$pbk" ] || pbk=$(json_get_value "$config_data" "reality_public_key")
+            [ -n "$sid" ] || sid=$(json_get_value "$config_data" "reality_short_id")
             local alpn=$(json_get_value "$config_data" "alpn")
-            
+            # B50: Reality servers on newer Xray want the X25519MLKEM768 key share kept in the
+            # ClientHello (sing-box extended: tls.reality.support_x25519mlkem768). Per server and
+            # off unless set: older Reality servers may refuse it. "== true", not "//" — "//"
+            # would read an explicit false as missing
+            local mlkem=""
+            [ "$(printf '%s' "$config_data" | jq -r '.support_x25519mlkem768 == true' 2>/dev/null)" = "true" ] \
+                && mlkem=",\"support_x25519mlkem768\":true"
+
             [ -z "$fp" ] && fp="chrome"
             
             # ALPN: for XHTTP h2 is required, add if not specified
@@ -1087,7 +1097,7 @@ generate_outbound_json() {
             fi
             
             if [ "$security" = "reality" ]; then
-                tls_json=",\"tls\":{\"enabled\":true,\"server_name\":\"$sni\"$alpn_json,\"reality\":{\"enabled\":true,\"public_key\":\"$pbk\",\"short_id\":\"$sid\"},\"utls\":{\"enabled\":true,\"fingerprint\":\"$fp\"}}"
+                tls_json=",\"tls\":{\"enabled\":true,\"server_name\":\"$sni\"$alpn_json,\"reality\":{\"enabled\":true,\"public_key\":\"$pbk\",\"short_id\":\"$sid\"$mlkem},\"utls\":{\"enabled\":true,\"fingerprint\":\"$fp\"}}"
             elif [ "$security" = "tls" ]; then
                 tls_json=",\"tls\":{\"enabled\":true,\"server_name\":\"$sni\"$alpn_json,\"utls\":{\"enabled\":true,\"fingerprint\":\"$fp\"}}"
             fi
@@ -1663,8 +1673,8 @@ parse_vless_url() {
     
     # Parse parameters
     local transport="" security="" sni="" fp="" pbk="" sid="" flow="" spx="" encryption="" alpn=""
-    local transport_path="" transport_host="" transport_mode=""
-    
+    local transport_path="" transport_host="" transport_mode="" mlkem=""
+
     for param in $(echo "$params" | tr '&' ' '); do
         local key=$(echo "$param" | cut -d= -f1)
         local value=$(echo "$param" | cut -d= -f2-)
@@ -1688,9 +1698,17 @@ parse_vless_url() {
             authority) [ -z "$transport_host" ] && transport_host="$value" ;;
             mode) transport_mode="$value" ;;
             alpn) alpn="$value" ;;
+            # B50: this panel's own parameter (not a VLESS standard), true/false or 1/0;
+            # anything else makes the link invalid rather than silently on or off
+            support_x25519mlkem768)
+                case "$value" in
+                    true|1) mlkem=true ;;
+                    false|0) mlkem=false ;;
+                    *) return 1 ;;
+                esac ;;
         esac
     done
-    
+
     [ -z "$name" ] && name="$server:$port"
     [ -z "$fp" ] && fp="chrome"
     [ -z "$transport" ] && transport="tcp"
@@ -1707,7 +1725,9 @@ parse_vless_url() {
     # ALPN for TLS
     local alpn_json=""
     [ -n "$alpn" ] && alpn_json=",\"alpn\":\"$alpn\""
-    
+    # no parameter in the link — no field (the old behaviour); present — kept as true or false
+    [ -n "$mlkem" ] && alpn_json="$alpn_json,\"support_x25519mlkem768\":$mlkem"
+
     if [ -n "$server" ] && [ -n "$port" ] && [ -n "$uuid" ]; then
         local enc_json=""
         [ -n "$encryption" ] && [ "$encryption" != "none" ] && enc_json=",\"encryption\":\"$encryption\""
@@ -2027,12 +2047,16 @@ config_to_link() {
             _q_add security "$sec"
             _q_add sni "$(cfg_get "$f" sni)"
             _q_add fp "$(cfg_get "$f" fingerprint)"
-            pbk=$(cfg_get "$f" reality_public_key)
-            [ -n "$pbk" ] || pbk=$(cfg_get "$f" public_key)
+            # B51: public_key / short_id first — the router uses them; the old form's
+            # reality_* spelling only when they are empty (a stale copy must not win)
+            pbk=$(cfg_get "$f" public_key)
+            [ -n "$pbk" ] || pbk=$(cfg_get "$f" reality_public_key)
             _q_add pbk "$pbk"
-            sid=$(cfg_get "$f" reality_short_id)
-            [ -n "$sid" ] || sid=$(cfg_get "$f" short_id)
+            sid=$(cfg_get "$f" short_id)
+            [ -n "$sid" ] || sid=$(cfg_get "$f" reality_short_id)
             _q_add sid "$sid"
+            # B50: kept as set — true, false or not at all (cfg_get's "//" would lose a false)
+            _q_add support_x25519mlkem768 "$(jq -r 'if has("support_x25519mlkem768") then (.support_x25519mlkem768 == true | tostring) else "" end' "$f" 2>/dev/null)"
             _q_add flow "$(cfg_get "$f" flow)"
             _q_add encryption "$(cfg_get "$f" encryption)"
             _q_add alpn "$(cfg_get "$f" alpn)"

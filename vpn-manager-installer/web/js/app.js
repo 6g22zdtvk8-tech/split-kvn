@@ -540,6 +540,9 @@
             'configModal.flowNone': 'None',
             'configModal.flowVision': 'xtls-rprx-vision (recommended)',
             'configModal.security': 'Security',
+            'configModal.fingerprint': 'Browser fingerprint (uTLS)',
+            'configModal.mlkem': 'New Reality (X25519MLKEM768)',
+            'configModal.mlkemHint': 'For servers on a newer Xray that fail with "reality verification failed" while other apps connect. Use with the chrome fingerprint: in this sing-box build "firefox" is Firefox 120 and lacks this key share. Older servers may stop working with it — turn it on only where needed.',
             
             // Config modal - VMess
             'configModal.encryption': 'Encryption',
@@ -726,6 +729,7 @@
             'settings.updateCheckedAt': 'Checked: {time}',
             'settings.systemInfo': 'System Information',
             'settings.version': 'Version:',
+            'settings.singboxVersion': 'sing-box engine:',
             'settings.uptime': 'System uptime:',
             'settings.memory': 'Memory:',
             'settings.disk': 'Disk /opt:',
@@ -1811,6 +1815,9 @@
             'configModal.flowNone': 'Нет',
             'configModal.flowVision': 'xtls-rprx-vision (рекомендуется)',
             'configModal.security': 'Безопасность',
+            'configModal.fingerprint': 'Отпечаток браузера (uTLS)',
+            'configModal.mlkem': 'Новый Reality (X25519MLKEM768)',
+            'configModal.mlkemHint': 'Для серверов на свежем Xray, если другие приложения подключаются, а здесь ошибка «reality verification failed». Ставьте вместе с отпечатком chrome: в этой сборке sing-box «firefox» — это Firefox 120, без нужного ключа. Старые серверы с галочкой могут перестать работать — включайте только там, где нужно.',
             
             // Config modal - VMess
             'configModal.encryption': 'Шифрование',
@@ -2094,6 +2101,7 @@
             'settings.updateCheckedAt': 'Проверено: {time}',
             'settings.systemInfo': 'Информация о системе',
             'settings.version': 'Версия:',
+            'settings.singboxVersion': 'Движок sing-box:',
             'settings.uptime': 'Uptime системы:',
             'settings.memory': 'Память:',
             'settings.disk': 'Диск /opt:',
@@ -3822,8 +3830,19 @@
                 $('#vless-tls').checked = config.tls !== false;
                 $('#vless-sni').value = config.sni || '';
                 $('#vless-security').value = config.security || 'tls';
-                $('#vless-public-key').value = config.reality_public_key || '';
-                $('#vless-short-id').value = config.reality_short_id || '';
+                // B51: the keys live in public_key / short_id; reality_* is the old form's spelling
+                $('#vless-public-key').value = config.public_key || config.reality_public_key || '';
+                $('#vless-short-id').value = config.short_id || config.reality_short_id || '';
+                // B50: the fingerprint as imported — an unusual one is kept, not replaced silently
+                const fpSel = $('#vless-fingerprint');
+                if (fpSel) {
+                    const fp = config.fingerprint || 'chrome';
+                    if (![...fpSel.options].some(o => o.value === fp)) fpSel.add(new Option(fp, fp));
+                    fpSel.value = fp;
+                }
+                const mlkem = $('#vless-mlkem');
+                if (mlkem) mlkem.checked = config.support_x25519mlkem768 === true;
+                $('#vless-reality-options')?.classList.toggle('hidden', (config.security || 'tls') !== 'reality');
             } else if (protocol === 'vmess') {
                 $('#vmess-uuid').value = config.uuid || '';
                 $('#vmess-alter-id').value = config.alter_id || 0;
@@ -3906,9 +3925,12 @@
             data.tls = formData.get('vless_tls') === 'on';
             data.sni = formData.get('vless_sni') || '';
             data.security = formData.get('vless_security') || 'tls';
+            data.fingerprint = formData.get('vless_fingerprint') || 'chrome';
             if (data.security === 'reality') {
-                data.reality_public_key = formData.get('vless_public_key') || '';
-                data.reality_short_id = formData.get('vless_short_id') || '';
+                // B51: the names the router reads (the form used to send reality_* — ignored)
+                data.public_key = formData.get('vless_public_key') || '';
+                data.short_id = formData.get('vless_short_id') || '';
+                data.support_x25519mlkem768 = $('#vless-mlkem')?.checked === true;
             }
         } else if (protocol === 'vmess') {
             data.uuid = formData.get('vmess_uuid');
@@ -6942,6 +6964,8 @@
             
             if (data.success && data.data) {
                 $('#info-version').textContent = data.data.version || '1.0.0';
+                const sbv = $('#info-singbox-version');
+                if (sbv) sbv.textContent = data.data.singbox_version || '—';
                 
                 if (data.data.system) {
                     const uptime = data.data.system.uptime;
