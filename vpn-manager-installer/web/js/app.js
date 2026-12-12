@@ -3843,6 +3843,9 @@
                 const mlkem = $('#vless-mlkem');
                 if (mlkem) mlkem.checked = config.support_x25519mlkem768 === true;
                 $('#vless-reality-options')?.classList.toggle('hidden', (config.security || 'tls') !== 'reality');
+                // the TLS block too: a TLS box unticked earlier in the dialog must not hide it
+                // for the next server
+                $('#vless-tls-options')?.classList.toggle('hidden', config.tls === false);
             } else if (protocol === 'vmess') {
                 $('#vmess-uuid').value = config.uuid || '';
                 $('#vmess-alter-id').value = config.alter_id || 0;

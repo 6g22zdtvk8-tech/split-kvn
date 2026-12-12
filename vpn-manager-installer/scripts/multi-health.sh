@@ -23,12 +23,13 @@ OKS_TO_RETURN=2
 
 log() { logger -t multi-health "$*" 2>/dev/null; return 0; }
 
-# sing-box memory: a line in the log when it nears the soft limit (S99: a third of RAM),
+# sing-box memory: a line in the log when it nears the soft limit (S99: 45 % of RAM below
+# ~768 MB, a third above — keep both formulas the same),
 # at most once an hour — the first sign before the kernel would kill it
 _sb=$(pidof sing-box 2>/dev/null | awk '{print $1}')
 if [ -n "$_sb" ]; then
     _rss=$(awk '/^VmRSS:/ {print $2}' /proc/$_sb/status 2>/dev/null)
-    _lim=$(awk '/^MemTotal:/ {printf "%d", $2 / 3}' /proc/meminfo 2>/dev/null)
+    _lim=$(awk '/^MemTotal:/ {printf "%d", ($2 < 768 * 1024 ? $2 * 0.45 : $2 / 3)}' /proc/meminfo 2>/dev/null)
     _mark=/tmp/vpn-manager-mem-warned
     if [ -n "$_rss" ] && [ -n "$_lim" ] && [ "$_rss" -gt $((_lim * 9 / 10)) ] && \
        { [ ! -f "$_mark" ] || [ $(( $(date +%s) - $(date -r "$_mark" +%s 2>/dev/null || echo 0) )) -gt 3600 ]; }; then

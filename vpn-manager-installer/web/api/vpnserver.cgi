@@ -687,6 +687,10 @@ update_singbox_users() {
                 type: "vless", tag: $rt, listen: "::", listen_port: ($c.reality.port // $rport),
                 users: [of("reality")[] | . + {flow: "xtls-rprx-vision"}],
                 tls: {enabled: true, server_name: ($c.reality.sni // $rsni),
+                      # a half-open handshake holds memory; 5 s instead of the engine default
+                      # 15 s. Only this inbound uses it: the WebSocket and XHTTP ones do the
+                      # handshake inside their HTTP server (15 s header timeout of the engine)
+                      handshake_timeout: "5s",
                       reality: {enabled: true,
                                 handshake: {server: ($c.reality.sni // $rsni), server_port: 443},
                                 private_key: $c.reality.private_key,

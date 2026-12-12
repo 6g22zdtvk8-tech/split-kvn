@@ -177,16 +177,16 @@ schedule_ndmc_postinstall() {
 # =============================================================================
 # Version sing-box for download
 # =============================================================================
-SINGBOX_VERSION="1.14.3-extended-2.7.3"
+SINGBOX_VERSION="1.14.6-extended-2.7.4"
 # The author's sing-box-extended again: 2.7.3 carries the wireguard-go fix for AmneziaWG
 # content padding (our report #158) and AWG 3.1 (random trailers, cookies off). Our own
 # build ("-skvn", 2.7.2) is no longer needed.
 SINGBOX_RELEASES="https://github.com/shtorm-7/sing-box-extended/releases/download"
 # SHA-256 of each archive (from the release); an archive that does not match is not installed
-SINGBOX_SHA256_linux_arm64="da50f003ee172ba048068145c6d07db5cc6f1202831a358be549a5f2bb1975a6"
-SINGBOX_SHA256_linux_mipsle_softfloat="dd74a7ec829b9469d86f3b5d8fcde47f8827f021b65ab6ce706261d9a84d6bf2"
-SINGBOX_SHA256_linux_mips_softfloat="140c2319ec9cea9c8853533e109777f7540bd6e5221c7f234dc24cb00884beed"
-SINGBOX_SHA256_linux_amd64="c9fd27564d55b6abc7b21c9fdd1e29dee4834e034aeb6b7b8255055bff46a3f5"
+SINGBOX_SHA256_linux_arm64="ceda488f6c668554b44ad0beeef22425d88436e9dba0bea634fc995153fdcbae"
+SINGBOX_SHA256_linux_mipsle_softfloat="60a5fed96eba838be6ff1a6dceb50fdefbaabce518588f2cec3d3580451849c5"
+SINGBOX_SHA256_linux_mips_softfloat="43033c7de98b548470daaa3be3c1d2b82753303536423502f959b073f5b37340"
+SINGBOX_SHA256_linux_amd64="8cb4e523029a53caf877a01d5965bb71a2818d3927bb0d59cfb4f6b827963857"
 # B2: where routers look for new releases (the manifest of the latest GitHub release)
 DEFAULT_UPDATE_SOURCE="https://github.com/6g22zdtvk8-tech/split-kvn/releases/latest/download/manifest.json"
 

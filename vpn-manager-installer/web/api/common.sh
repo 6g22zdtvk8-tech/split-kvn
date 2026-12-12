@@ -2055,8 +2055,10 @@ config_to_link() {
             sid=$(cfg_get "$f" short_id)
             [ -n "$sid" ] || sid=$(cfg_get "$f" reality_short_id)
             _q_add sid "$sid"
-            # B50: kept as set — true, false or not at all (cfg_get's "//" would lose a false)
-            _q_add support_x25519mlkem768 "$(jq -r 'if has("support_x25519mlkem768") then (.support_x25519mlkem768 == true | tostring) else "" end' "$f" 2>/dev/null)"
+            # B50: kept as set — true, false or not at all (cfg_get's "//" would lose a false);
+            # only for Reality — a TLS server keeps no stray flag in its link
+            [ "$proto" = vless ] && [ "$sec" = reality ] && \
+                _q_add support_x25519mlkem768 "$(jq -r 'if has("support_x25519mlkem768") then (.support_x25519mlkem768 == true | tostring) else "" end' "$f" 2>/dev/null)"
             _q_add flow "$(cfg_get "$f" flow)"
             _q_add encryption "$(cfg_get "$f" encryption)"
             _q_add alpn "$(cfg_get "$f" alpn)"

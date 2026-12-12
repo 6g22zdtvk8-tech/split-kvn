@@ -220,7 +220,11 @@ start() {
             # collects garbage sooner instead of growing until the kernel kills it — and
             # dnsmasq/avahi with it (a slow AWG upload, test router 21.10.2026: 258 MB of 512).
             # It is not a hard cap: real need above it is still served.
-            GOMEMLIMIT="$(awk '/^MemTotal:/ {printf "%dMiB", $2 / 1024 / 3}' /proc/meminfo 2>/dev/null)" \
+            # A third of RAM left a 512 MB router (two AWG pools ~45 MB + VPN-server clients)
+            # with ~100 MB of room: once the live heap passed the limit the GC ran nonstop at
+            # 90 % CPU until a restart (a user's Keenetic Ultra, pprof 11.12.2026). Below
+            # ~768 MB the limit is 45 % of RAM; larger routers keep a third (1 GB: 330 MB)
+            GOMEMLIMIT="$(awk '/^MemTotal:/ { mb = $2 / 1024; printf "%dMiB", (mb < 768 ? mb * 0.45 : mb / 3) }' /proc/meminfo 2>/dev/null)" \
                 $SINGBOX_BIN run -c "$SINGBOX_CONFIG" 2>&1 | logger -t sing-box &
             SINGBOX_PID=$!
             echo $SINGBOX_PID > "$PIDFILE"
