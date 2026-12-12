@@ -543,31 +543,52 @@ detect_lan_interface() {
 }
 
 # Opredelenie interfaces VPN-servers (for clients, connecting to routeru)
+# Interfaces of the internet link (default routes), one line, space-separated
+wan_interfaces() {
+    ip route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | sort -u | tr '\n' ' '
+}
+
 detect_vpn_server_interfaces() {
-    local vpn_ifs=""
+    local vpn_ifs="" wan_ifs p iface
+    wan_ifs=$(wan_interfaces)
     
     # WireGuard server (nwg0, nwg1, ...)
     for iface in $(ip link show 2>/dev/null | grep -oE 'nwg[0-9]+' | sort -u); do
         vpn_ifs="$vpn_ifs $iface"
     done
     
-    # IKEv2/IPsec (ipsec0, ipsec1, ...)
+    # IKEv2/IPsec (ipsec0, ipsec1, ... on old firmware)
     for iface in $(ip link show 2>/dev/null | grep -oE 'ipsec[0-9]+' | sort -u); do
         vpn_ifs="$vpn_ifs $iface"
     done
-    
-    # PPTP/L2TP (ppp0, ppp1, ...)
-    for iface in $(ip link show 2>/dev/null | grep -oE 'ppp[0-9]+' | sort -u); do
-        vpn_ifs="$vpn_ifs $iface"
+
+    # KeeneticOS 4.2+ servers (B60): IKEv2 xfrms*, L2TP/IPsec l2tp*, PPTP pptp*, SSTP sstp*,
+    # OpenConnect oc*. iptables masks ("+"), not the names of the moment: L2TP/PPTP make an
+    # interface per client when it connects, and a mask covers the ones that come later.
+    # A family whose name the internet link itself uses (an L2TP/PPTP provider) gets its
+    # current interfaces by name instead, the internet one left out
+    for p in xfrms l2tp pptp sstp oc; do
+        case " $wan_ifs" in
+            *" $p"[0-9]*)
+                for iface in $(ip link show 2>/dev/null | grep -oE "$p[0-9]+" | sort -u); do
+                    case " $wan_ifs " in *" $iface "*) continue ;; esac
+                    vpn_ifs="$vpn_ifs $iface"
+                done ;;
+            *) vpn_ifs="$vpn_ifs $p+" ;;
+        esac
     done
+
+    # PPTP/L2TP on old firmware (ppp0, ppp1, ...) — never the internet link itself (PPPoE is a
+    # ppp too). With no default route at the moment it cannot be told apart: none taken
+    if [ -n "$wan_ifs" ]; then
+        for iface in $(ip link show 2>/dev/null | grep -oE 'ppp[0-9]+' | sort -u); do
+            case " $wan_ifs " in *" $iface "*) continue ;; esac
+            vpn_ifs="$vpn_ifs $iface"
+        done
+    fi
     
     # OpenVPN (tun0, tun1, ...)
     for iface in $(ip link show 2>/dev/null | grep -oE 'tun[0-9]+' | sort -u); do
-        vpn_ifs="$vpn_ifs $iface"
-    done
-    
-    # SSTP (sstp*)
-    for iface in $(ip link show 2>/dev/null | grep -oE 'sstp[0-9]+' | sort -u); do
         vpn_ifs="$vpn_ifs $iface"
     done
     
@@ -1004,6 +1025,23 @@ start() {
         esac
     done
     
+    # The internet link is never ours: an older version took a PPPoE ppp* for a VPN-server
+    # interface and its rules would stay (rebuilds only touch the interfaces of the list)
+    local w p brs=" $(get_all_bridge_interfaces | tr '\n' ' ') "
+    for w in $(wan_interfaces); do
+        # a router whose internet comes through a segment bridge (access point / repeater
+        # mode) keeps the segment's own rules
+        case "$brs" in *" $w "*) continue ;; esac
+        case "$w" in br[0-9]*) continue ;; esac
+        drop_mark_jumps iptables "$w" ""
+        command -v ip6tables >/dev/null 2>&1 && drop_mark_jumps ip6tables "$w" ""
+        for p in udp tcp; do
+            while iptables -t nat -D PREROUTING -i "$w" -p $p --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null; do :; done
+            command -v ip6tables >/dev/null 2>&1 && \
+                while ip6tables -t nat -D PREROUTING -i "$w" -p $p --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null; do :; done
+        done
+    done
+
     # VPN-server interfaces (WireGuard, IPsec clients etc.)
     local vpn_server_policy=$(get_interface_policy "vpn_server")
     for vpn_if in $VPN_SERVER_IFS; do
