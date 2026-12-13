@@ -1111,9 +1111,31 @@ setup_logrotate() {
     # router that does not want updates one no-op a day.
     grep -v "update-check" "$crontab_file" > "${crontab_file}.tmp" 2>/dev/null || true
     mv "${crontab_file}.tmp" "$crontab_file"
-    # 05:12: after the hourly subscription refresh at :00, before the failover check at :30
-    echo "12 5 * * * $VPN_MANAGER_HOME/scripts/update-check.sh cron >/dev/null 2>&1" >> "$crontab_file"
-    log_ok "Self-update check configured (nightly, 05:12)"
+    # Twice a night by default: 04:12 and 05:12 (after the hourly subscription refresh at :00,
+    # before the failover check at :30). The second run catches a router that was offline at
+    # 04:12 and a fix published in between. settings.json "update_check_times" overrides the
+    # list ("HH:MM HH:MM", e.g. an early test router checks before everyone else); entries that
+    # are not a valid time are skipped, and if none is left the default applies.
+    local uc_times="" uc_t uc_h uc_m uc_done=""
+    if command -v jq >/dev/null 2>&1 && [ -f "$VPN_MANAGER_HOME/settings.json" ]; then
+        uc_times=$(jq -r '.update_check_times // empty' "$VPN_MANAGER_HOME/settings.json" 2>/dev/null)
+    fi
+    for uc_pass in custom default; do
+        [ "$uc_pass" = default ] && uc_times="04:12 05:12"
+        for uc_t in $uc_times; do
+            case "$uc_t" in
+                [0-9]:[0-5][0-9]|[01][0-9]:[0-5][0-9]|2[0-3]:[0-5][0-9]) ;;
+                *) continue ;;
+            esac
+            # no arithmetic: "08" would be read as a bad octal number
+            uc_h=${uc_t%%:*}; uc_h=${uc_h#0}; uc_m=${uc_t##*:}; uc_m=${uc_m#0}
+            [ -n "$uc_h" ] || uc_h=0
+            echo "$uc_m $uc_h * * * $VPN_MANAGER_HOME/scripts/update-check.sh cron >/dev/null 2>&1" >> "$crontab_file"
+            uc_done="$uc_done $uc_t"
+        done
+        [ -n "$uc_done" ] && break
+    done
+    log_ok "Self-update check configured (nightly at$uc_done)"
 
     grep -v "net-diag" "$crontab_file" > "${crontab_file}.tmp" 2>/dev/null || true
     mv "${crontab_file}.tmp" "$crontab_file"

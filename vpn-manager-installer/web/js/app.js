@@ -2871,7 +2871,7 @@
         toast.className = `toast ${type}`;
         toast.innerHTML = `
             <span class="toast-icon">${icons[type]}</span>
-            <span class="toast-message">${message}</span>
+            <span class="toast-message">${escapeHtml(message)}</span>
             <button class="toast-close">&times;</button>
         `;
         
@@ -3285,7 +3285,7 @@
                 </div>
                 <div class="status-item">
                     <div class="status-item-label">${t('vpn.server')}</div>
-                    <div class="status-item-value" title="${vpn.server ? `${vpn.server}:${vpn.port}` : ''}">${vpn.server ? `${vpn.server}:${vpn.port}` : '—'}</div>
+                    <div class="status-item-value" title="${vpn.server ? escapeHtml(`${vpn.server}:${vpn.port}`) : ''}">${vpn.server ? escapeHtml(`${vpn.server}:${vpn.port}`) : '—'}</div>
                 </div>
                 <div class="status-item">
                     <div class="status-item-label">${t('vpn.configsCount')}</div>
@@ -3543,8 +3543,8 @@
                     <div class="config-info">
                         <div class="config-name">${escapeHtml(config.name)}</div>
                     <div class="config-server">
-                        <span class="config-protocol">${protocolLabel}</span>
-                        ${escapeHtml(config.server)}:${config.server_port}
+                        <span class="config-protocol">${escapeHtml(protocolLabel)}</span>
+                        ${escapeHtml(config.server)}:${escapeHtml(config.server_port)}
                         ${multiOn() ? renderMultiRowTags(config) : ''}
                     </div>
                     </div>
@@ -5237,8 +5237,8 @@
         $('#confirm-title').textContent = t('vpnCheck.title');
         $('#confirm-message').innerHTML = `
             <div style="text-align: left; line-height: 1.8;">
-                <p><strong>${t('vpnCheck.currentIp')}:</strong> ${ip}</p>
-                <p><strong>${t('vpnCheck.vpnServer')}:</strong> ${server || t('vpnCheck.notConfigured')}</p>
+                <p><strong>${t('vpnCheck.currentIp')}:</strong> ${escapeHtml(ip)}</p>
+                <p><strong>${t('vpnCheck.vpnServer')}:</strong> ${server ? escapeHtml(server) : t('vpnCheck.notConfigured')}</p>
                 <p><strong>${t('vpnCheck.status')}:</strong> ${status}</p>
             </div>
         `;
@@ -5416,7 +5416,7 @@
                 }
                 html += `<div class="import-preview-item">
                     <span class="import-preview-label">${labels[key]}</span>
-                    <span class="import-preview-value">${displayValue}</span>
+                    <span class="import-preview-value">${escapeHtml(displayValue)}</span>
                 </div>`;
             }
         }
@@ -5582,9 +5582,9 @@
                     proto += '+' + server.transport_type;
                 }
                 html += `<div class="subscription-server-item">
-                    <span class="server-protocol">${proto}</span>
-                    <span class="server-name">${server.name || server.server}</span>
-                    <span class="server-address">${server.server}:${server.server_port}</span>
+                    <span class="server-protocol">${escapeHtml(proto)}</span>
+                    <span class="server-name">${escapeHtml(server.name || server.server)}</span>
+                    <span class="server-address">${escapeHtml(server.server)}:${escapeHtml(server.server_port)}</span>
                 </div>`;
             });
             
@@ -7618,10 +7618,17 @@
     // ============================================
     // Utilities
     // ============================================
+    // Text for HTML: <, >, & by the browser, and both quotes, so the result is safe inside
+    // attribute values too (title="…", value="…")
+    // A value as a JavaScript string argument inside an HTML attribute (onclick="f(…)")
+    function jsArg(v) {
+        return escapeHtml(JSON.stringify(v == null ? '' : String(v)));
+    }
+
     function escapeHtml(text) {
         const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+        div.textContent = text == null ? '' : String(text);
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function clearIntervals() {
@@ -9073,7 +9080,7 @@
                     : t('server.behindNat');
                 const ipLine = uncertain
                     ? `<p>${t('server.externalIpUnknown')}</p>`
-                    : `<p>${t('server.externalIp')}: <code>${externalIp}</code></p>`;
+                    : `<p>${t('server.externalIp')}: <code>${escapeHtml(externalIp)}</code></p>`;
                 alerts.push(`
                     <div class="alert alert-warning">
                         <strong>⚠️ ${headline}</strong>
@@ -9085,7 +9092,7 @@
                 alerts.push(`
                     <div class="alert alert-success">
                         <strong>✓ ${t('server.directIp')}</strong>
-                        <p>${t('server.directIpInfo')}: <code>${state.ssserver.external_ip}</code></p>
+                        <p>${t('server.directIpInfo')}: <code>${escapeHtml(state.ssserver.external_ip)}</code></p>
                     </div>
                 `);
             }
@@ -9129,7 +9136,7 @@
             // Show IP separately if DDNS is used
             const ipInfo = (state.ssserver.detection_method === 'ddns' && state.ssserver.server_ip) 
                 ? `<div class="server-ip-hint">
-                    IP: <code id="ss-server-ip">${state.ssserver.server_ip}</code>
+                    IP: <code id="ss-server-ip">${escapeHtml(state.ssserver.server_ip)}</code>
                     <button type="button" class="btn btn-icon btn-copy btn-xs" data-copy="ss-server-ip" title="${t('actions.copy')} IP">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12">
                             <rect x="9" y="9" width="13" height="13" rx="2"/>
@@ -9167,7 +9174,7 @@
                     : `<div class="credential-item">
                             <label>SNI</label>
                             <div class="credential-value">
-                                <code id="vless-sni">${state.ssserver.sni || 'www.google.com'}</code>
+                                <code id="vless-sni">${escapeHtml(state.ssserver.sni || 'www.google.com')}</code>
                             </div>
                         </div>
                         <div class="credential-item full-width">
@@ -9188,7 +9195,7 @@
                         <div class="credential-item">
                             <label>${t('server.server')}</label>
                             <div class="credential-value">
-                                <code id="vless-server-addr">${state.ssserver.server || t('server.notDefined')}</code>
+                                <code id="vless-server-addr">${state.ssserver.server ? escapeHtml(state.ssserver.server) : t('server.notDefined')}</code>
                                 <button type="button" class="btn btn-icon btn-copy" data-copy="vless-server-addr" title="${t('actions.copy')}">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                         <rect x="9" y="9" width="13" height="13" rx="2"/>
@@ -9227,7 +9234,7 @@
                     <div class="credential-item">
                         <label>${t('server.server')}</label>
                         <div class="credential-value">
-                            <code id="ss-server-addr">${state.ssserver.server || t('server.notDefined')}</code>
+                            <code id="ss-server-addr">${state.ssserver.server ? escapeHtml(state.ssserver.server) : t('server.notDefined')}</code>
                             <button type="button" class="btn btn-icon btn-copy" data-copy="ss-server-addr" title="${t('actions.copy')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                     <rect x="9" y="9" width="13" height="13" rx="2"/>
@@ -9265,7 +9272,7 @@
                     <div class="credential-item full-width">
                         <label>${t('server.serverKey')}</label>
                         <div class="credential-value">
-                            <code id="ss-server-key" class="text-truncate">${state.ssserver.server_key}</code>
+                            <code id="ss-server-key" class="text-truncate">${escapeHtml(state.ssserver.server_key)}</code>
                             <button type="button" class="btn btn-icon btn-copy" data-copy="ss-server-key" title="${t('actions.copy')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                     <rect x="9" y="9" width="13" height="13" rx="2"/>
@@ -9293,26 +9300,26 @@
                 
                 const isSuspended = user.suspended === true;
                 return `
-                <div class="user-card ${isSuspended ? 'suspended' : ''}" data-user="${user.name}">
+                <div class="user-card ${isSuspended ? 'suspended' : ''}" data-user="${escapeHtml(user.name)}">
                     <div class="user-header">
-                        <span class="user-name">${user.name}${({reality: 'Reality', tls: 'TLS', xhttp: 'xhttp'})[user.type] ? ` <span class="user-type-badge">${({reality: 'Reality', tls: 'TLS', xhttp: 'xhttp'})[user.type]}</span>` : ''}</span>
+                        <span class="user-name">${escapeHtml(user.name)}${({reality: 'Reality', tls: 'TLS', xhttp: 'xhttp'})[user.type] ? ` <span class="user-type-badge">${({reality: 'Reality', tls: 'TLS', xhttp: 'xhttp'})[user.type]}</span>` : ''}</span>
                         <div class="user-actions">
-                            <button type="button" class="btn btn-sm ${isSuspended ? 'btn-success' : 'btn-secondary'} btn-suspend" onclick="VPNManager.toggleUserSuspend('${user.name}', ${!isSuspended})" title="${isSuspended ? t('server.activateBtn') : t('server.suspendBtn')}">
+                            <button type="button" class="btn btn-sm ${isSuspended ? 'btn-success' : 'btn-secondary'} btn-suspend" onclick="VPNManager.toggleUserSuspend(${jsArg(user.name)}, ${!isSuspended})" title="${isSuspended ? t('server.activateBtn') : t('server.suspendBtn')}">
                                 ${isSuspended ? t('server.activateBtn') : t('server.suspendBtn')}
                             </button>
-                            <button type="button" class="btn btn-icon" onclick="VPNManager.openRenameSSUserModal('${user.name}')" title="${t('server.rename')}">
+                            <button type="button" class="btn btn-icon" onclick="VPNManager.openRenameSSUserModal(${jsArg(user.name)})" title="${t('server.rename')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                     <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
                                     <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
                                 </svg>
                             </button>
-                            <button type="button" class="btn btn-icon btn-warning" onclick="VPNManager.regenerateUserKey('${user.name}')" title="${t('server.regenerateKey').replace('{type}', user.uuid ? 'UUID' : 'key')}">
+                            <button type="button" class="btn btn-icon btn-warning" onclick="VPNManager.regenerateUserKey(${jsArg(user.name)})" title="${t('server.regenerateKey').replace('{type}', user.uuid ? 'UUID' : 'key')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                     <polyline points="23 4 23 10 17 10"/>
                                     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
                                 </svg>
                             </button>
-                            <button type="button" class="btn btn-icon btn-danger" onclick="VPNManager.openDeleteSSUserModal('${user.name}')" title="${t('server.deleteUser')}">
+                            <button type="button" class="btn btn-icon btn-danger" onclick="VPNManager.openDeleteSSUserModal(${jsArg(user.name)})" title="${t('server.deleteUser')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                                     <polyline points="3 6 5 6 21 6"/>
                                     <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
@@ -9323,8 +9330,8 @@
                     <div class="user-credentials">
                         <div class="credential-row">
                             <label>${keyLabel}</label>
-                            <code class="text-truncate" id="user-key-${user.name}">${userKey}</code>
-                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-key-${user.name}" title="${t('actions.copy')} ${user.uuid ? 'UUID' : t('server.password').replace(':', '')}">
+                            <code class="text-truncate" id="user-key-${escapeHtml(user.name)}">${escapeHtml(userKey)}</code>
+                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-key-${escapeHtml(user.name)}" title="${t('actions.copy')} ${user.uuid ? 'UUID' : t('server.password').replace(':', '')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                                     <rect x="9" y="9" width="13" height="13" rx="2"/>
                                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
@@ -9334,14 +9341,14 @@
                         ${userUrl ? `
                         <div class="credential-row">
                             <label>${state.ssserver.detection_method === 'ddns' ? 'DDNS:' : t('server.link')}</label>
-                            <code class="text-truncate vpn-url" id="user-url-${user.name}">${userUrl}</code>
-                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-url-${user.name}" title="${t('server.copyLink')}">
+                            <code class="text-truncate vpn-url" id="user-url-${escapeHtml(user.name)}">${escapeHtml(userUrl)}</code>
+                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-url-${escapeHtml(user.name)}" title="${t('server.copyLink')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                                     <rect x="9" y="9" width="13" height="13" rx="2"/>
                                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
                                 </svg>
                             </button>
-                            <button type="button" class="btn btn-icon btn-sm" onclick="VPNManager.showQRCode('${userUrl}', '${user.name}')" title="${t('server.showQr')}">
+                            <button type="button" class="btn btn-icon btn-sm" onclick="VPNManager.showQRCode(${jsArg(userUrl)}, ${jsArg(user.name)})" title="${t('server.showQr')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                                     <rect x="3" y="3" width="7" height="7"/>
                                     <rect x="14" y="3" width="7" height="7"/>
@@ -9357,14 +9364,14 @@
                         ${userUrlIp ? `
                         <div class="credential-row">
                             <label>IP:</label>
-                            <code class="text-truncate vpn-url" id="user-url-ip-${user.name}">${userUrlIp}</code>
-                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-url-ip-${user.name}" title="${t('server.copyLink')} (IP)">
+                            <code class="text-truncate vpn-url" id="user-url-ip-${escapeHtml(user.name)}">${escapeHtml(userUrlIp)}</code>
+                            <button type="button" class="btn btn-icon btn-copy btn-sm" data-copy="user-url-ip-${escapeHtml(user.name)}" title="${t('server.copyLink')} (IP)">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                                     <rect x="9" y="9" width="13" height="13" rx="2"/>
                                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
                                 </svg>
                             </button>
-                            <button type="button" class="btn btn-icon btn-sm" onclick="VPNManager.showQRCode('${userUrlIp}', '${user.name} (IP)')" title="${t('server.showQr')}">
+                            <button type="button" class="btn btn-icon btn-sm" onclick="VPNManager.showQRCode(${jsArg(userUrlIp)}, ${jsArg(user.name + ' (IP)')})" title="${t('server.showQr')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                                     <rect x="3" y="3" width="7" height="7"/>
                                     <rect x="14" y="3" width="7" height="7"/>
@@ -10338,8 +10345,9 @@
                 content = t('logs.empty');
             }
             
-            // Highlighting
-            content = highlightLogs(content);
+            // Highlighting — on escaped text: log lines carry outside input (request paths
+            // from internet scanners, host names), never markup
+            content = highlightLogs(escapeHtml(content));
             
             output.innerHTML = content;
             

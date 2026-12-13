@@ -418,6 +418,21 @@ do_cron() {
         return 0
     fi
 
+    # Two nightly runs (04:12, 05:12): never let the second start while the first is still
+    # installing. The lock lives in RAM and names its owner, so a run that died (or a reboot)
+    # does not block the next night.
+    local lock=/tmp/vpn-manager-update-cron.lock
+    if ! mkdir "$lock" 2>/dev/null; then
+        local owner; owner=$(cat "$lock/pid" 2>/dev/null)
+        if [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null; then
+            log "Nightly check skipped: the previous one (pid $owner) is still running"
+            return 0
+        fi
+        rm -rf "$lock"; mkdir "$lock" 2>/dev/null || return 0
+    fi
+    echo $$ > "$lock/pid"
+    trap 'rm -rf /tmp/vpn-manager-update-cron.lock' EXIT
+
     do_check
     case $? in
         0) : ;;            # something newer is published, go on

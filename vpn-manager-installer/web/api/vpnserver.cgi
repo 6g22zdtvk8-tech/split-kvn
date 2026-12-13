@@ -337,7 +337,9 @@ get_external_address() {
             # and BusyBox `local` is only meaningful inside function bodies.
             raw=$(curl -s -4 --max-time 3 "$url" 2>/dev/null | tr -d ' \r\n\t')
             # Validate as IPv4 to discard HTML error pages or empty bodies
+            # only digits and dots, four parts ("*" in a shell pattern would let anything through)
             case "$raw" in
+                *[!0-9.]*|"") ;;
                 [0-9]*.[0-9]*.[0-9]*.[0-9]*) echo "$raw" > "$_eip_dir/$name" ;;
             esac
         ) &
@@ -588,11 +590,16 @@ add_user() {
     local name="$1"
     local utype="${2:-ws}"
     case "$utype" in ws|reality|tls|xhttp) ;; *) json_error "Unknown connection type" 400; return ;; esac
-    
+
     if [ -z "$name" ]; then
         json_error "errors.usernameRequired" 400
         return
     fi
+    # a name goes into links, file names and the panel's markup: letters, digits, . _ - only
+    case "$name" in
+        *[!A-Za-z0-9._-]*) json_error "Invalid name: use Latin letters, digits, dot, underscore, hyphen" 400; return ;;
+    esac
+    [ ${#name} -le 32 ] || { json_error "Invalid name: at most 32 characters" 400; return; }
     
     if [ ! -f "$VPN_SERVER_CREDS" ]; then
         json_error "errors.vpnServerNotConfigured" 400
@@ -831,6 +838,11 @@ rename_user() {
         json_error "errors.oldNewNameRequired" 400
         return
     fi
+    # the same rule as for a new user (add_user)
+    case "$new_name" in
+        *[!A-Za-z0-9._-]*) json_error "Invalid name: use Latin letters, digits, dot, underscore, hyphen" 400; return ;;
+    esac
+    [ ${#new_name} -le 32 ] || { json_error "Invalid name: at most 32 characters" 400; return; }
     
     if [ ! -f "$VPN_SERVER_CREDS" ]; then
         json_error "errors.vpnServerNotConfigured" 400
