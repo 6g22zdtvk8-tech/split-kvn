@@ -732,6 +732,41 @@ save_mangle_snapshot() {
 }
 
 # Put our chains back only if they are gone (a no-op otherwise, so nothing is doubled).
+# IPv4 DNS interception target for one interface. REDIRECT rewrites the destination to the
+# interface's own IPv4 address, and the kernel DROPS the packet when there is none — the
+# IKEv2 server's xfrms interfaces have no IPv4 address (only link-local IPv6), so their
+# clients got no DNS at all (KN-1811, 13.12.2026). There: DNAT to the router's own address
+# in the home segment, same port (Keenetic's INPUT accepts DNAT-ed packets). A family mask
+# such as "xfrms+" is no real device either, so it gets DNAT too.
+router_home_ip4() {
+    local ifc a
+    for ifc in $(detect_lan_interface) $(get_all_bridge_interfaces); do
+        a=$(ip -4 -o addr show dev "$ifc" 2>/dev/null | awk '{ sub("/.*", "", $4); print $4; exit }')
+        [ -n "$a" ] && { echo "$a"; return 0; }
+    done
+    return 1
+}
+
+dns_target4() {
+    local a
+    if ip -4 -o addr show dev "$1" 2>/dev/null | grep -q " inet "; then
+        echo "REDIRECT --to-ports $DNSMASQ_PORT"
+    elif a=$(router_home_ip4); then
+        echo "DNAT --to-destination $a:$DNSMASQ_PORT"
+    else
+        echo "REDIRECT --to-ports $DNSMASQ_PORT"
+    fi
+}
+
+# Remove our IPv4 DNS DNAT rules of one interface, whatever router address they point to.
+# Only those aimed at our dnsmasq port: an owner's own port forward of DNS stays.
+drop_dns_dnat4() {
+    local line
+    iptables -w -t nat -S PREROUTING 2>/dev/null | grep -- "-i $1 " | grep -- "--dport 53 -j DNAT --to-destination" | grep -- ":$DNSMASQ_PORT\$" | while read -r line; do
+        iptables -w -t nat $(echo "$line" | sed 's/^-A /-D /') 2>/dev/null
+    done
+}
+
 # iptables 1.4.21 restore has no lock wait: check afterwards and retry for about a second.
 # Usage: quick_restore iptables|ip6tables <restore command> <file> <chain to check>
 # The way into the tunnel: FORWARD accepts to/from singbox0 (Keenetic's FORWARD policy
@@ -758,12 +793,12 @@ current_ifset() {
 }
 
 save_dnsredir_snapshot() {
-    local tmp="$DNSREDIR_SNAPSHOT.tmp.$$" f ifc ipt
+    local tmp="$DNSREDIR_SNAPSHOT.tmp.$$" f ifc ipt tgt
     : > "$tmp"
     for ifc in $(get_all_bridge_interfaces) $VPN_SERVER_IFS; do
         for f in 4 6; do
-            if [ $f = 4 ]; then ipt=iptables; else ipt=ip6tables; command -v ip6tables >/dev/null 2>&1 || continue; fi
-            $ipt -w -t nat -C PREROUTING -i $ifc -p udp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null && echo "$f $ifc" >> "$tmp"
+            if [ $f = 4 ]; then ipt=iptables; tgt=$(dns_target4 $ifc); else ipt=ip6tables; tgt="REDIRECT --to-ports $DNSMASQ_PORT"; command -v ip6tables >/dev/null 2>&1 || continue; fi
+            $ipt -w -t nat -C PREROUTING -i $ifc -p udp --dport 53 -j $tgt 2>/dev/null && echo "$f $ifc" >> "$tmp"
         done
     done
     mv "$tmp" "$DNSREDIR_SNAPSHOT"
@@ -772,13 +807,13 @@ save_dnsredir_snapshot() {
 
 # Put back the DNS redirects to dnsmasq a firmware reload dropped. Prints how many.
 dnsredir_restore() {
-    local f ifc ipt p n=0
+    local f ifc ipt p tgt n=0
     [ -s "$DNSREDIR_SNAPSHOT" ] || { echo 0; return; }
     while read -r f ifc; do
-        [ $f = 6 ] && ipt=ip6tables || ipt=iptables
+        if [ $f = 6 ]; then ipt=ip6tables; tgt="REDIRECT --to-ports $DNSMASQ_PORT"; else ipt=iptables; tgt=$(dns_target4 $ifc); fi
         for p in udp tcp; do
-            $ipt -w -t nat -C PREROUTING -i $ifc -p $p --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null || \
-                { $ipt -w -t nat -I PREROUTING 1 -i $ifc -p $p --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null && n=$((n + 1)); }
+            $ipt -w -t nat -C PREROUTING -i $ifc -p $p --dport 53 -j $tgt 2>/dev/null || \
+                { $ipt -w -t nat -I PREROUTING 1 -i $ifc -p $p --dport 53 -j $tgt 2>/dev/null && n=$((n + 1)); }
         done
     done < "$DNSREDIR_SNAPSHOT"
     [ $n -gt 0 ] && logger -t singbox-rules "quick-restore: DNS redirects back after a firmware reload ($n rules)"
@@ -799,11 +834,11 @@ all_in_place() {
         ip6tables -w -C FORWARD -o $TUN_INTERFACE -j ACCEPT 2>/dev/null &&
         ip6tables -w -t nat -C POSTROUTING -o $TUN_INTERFACE -j RETURN 2>/dev/null || return 1
     fi
-    local f ifc ipt p
+    local f ifc ipt p tgt
     while read -r f ifc; do
-        [ $f = 6 ] && ipt=ip6tables || ipt=iptables
+        if [ $f = 6 ]; then ipt=ip6tables; tgt="REDIRECT --to-ports $DNSMASQ_PORT"; else ipt=iptables; tgt=$(dns_target4 $ifc); fi
         for p in udp tcp; do
-            $ipt -w -t nat -C PREROUTING -i $ifc -p $p --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null || return 1
+            $ipt -w -t nat -C PREROUTING -i $ifc -p $p --dport 53 -j $tgt 2>/dev/null || return 1
         done
     done < "$DNSREDIR_SNAPSHOT"
     [ "$(current_ifset)" = "$(cat "$IFSET_SNAPSHOT" 2>/dev/null)" ] || return 1
@@ -1237,12 +1272,21 @@ start() {
             iptables -t nat -I PREROUTING 1 -i $br_if -p tcp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT
     done
     
-    # DNS redirect for VPN-clients router
+    # DNS redirect for VPN-clients router (DNAT where the interface has no IPv4: dns_target4)
+    local vtgt
     for vpn_if in $VPN_SERVER_IFS; do
-        iptables -t nat -C PREROUTING -i $vpn_if -p udp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null || \
-            iptables -t nat -I PREROUTING 1 -i $vpn_if -p udp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT
-        iptables -t nat -C PREROUTING -i $vpn_if -p tcp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null || \
-            iptables -t nat -I PREROUTING 1 -i $vpn_if -p tcp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT
+        vtgt=$(dns_target4 $vpn_if)
+        # the other kind left from before (an address appeared or went away) would catch DNS first
+        case "$vtgt" in
+            DNAT*) iptables -t nat -D PREROUTING -i $vpn_if -p udp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null
+                   iptables -t nat -D PREROUTING -i $vpn_if -p tcp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null
+                   iptables -t nat -C PREROUTING -i $vpn_if -p udp --dport 53 -j $vtgt 2>/dev/null || drop_dns_dnat4 $vpn_if ;;
+            *)     drop_dns_dnat4 $vpn_if ;;
+        esac
+        iptables -t nat -C PREROUTING -i $vpn_if -p udp --dport 53 -j $vtgt 2>/dev/null || \
+            iptables -t nat -I PREROUTING 1 -i $vpn_if -p udp --dport 53 -j $vtgt
+        iptables -t nat -C PREROUTING -i $vpn_if -p tcp --dport 53 -j $vtgt 2>/dev/null || \
+            iptables -t nat -I PREROUTING 1 -i $vpn_if -p tcp --dport 53 -j $vtgt
     done
     echo "  IPv4 DNS redirect: OK"
     
@@ -1607,10 +1651,11 @@ stop() {
         ip6tables -t mangle -F SING_BOX6_FULL 2>/dev/null; ip6tables -t mangle -X SING_BOX6_FULL 2>/dev/null
     fi
     
-    # IPv4 DNS redirect
+    # IPv4 DNS redirect (REDIRECT, or DNAT on VPN-server interfaces without an IPv4 address)
     for iface in $ALL_IFACES; do
         iptables -t nat -D PREROUTING -i $iface -p udp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null
         iptables -t nat -D PREROUTING -i $iface -p tcp --dport 53 -j REDIRECT --to-ports $DNSMASQ_PORT 2>/dev/null
+        drop_dns_dnat4 $iface
     done
     
     # FORWARD rules for TUN
