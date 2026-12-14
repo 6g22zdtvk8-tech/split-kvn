@@ -52,14 +52,19 @@ ensure_dig() {
     command -v dig >/dev/null 2>&1
 }
 
+# Both upstreams the config uses count: one server failing at the provider is not "port 53
+# closed". Checking 8.8.8.8 alone flipped the mode (and restarted DNS) every 15 minutes while
+# 8.8.8.8 alone was flaky, and sites stalled.
 test_plain_dns() {
     ensure_dig || return 1
-    dig @8.8.8.8 google.com +short +time=2 >/dev/null 2>&1
+    dig @8.8.8.8 google.com +short +time=2 >/dev/null 2>&1 ||
+        dig @1.1.1.1 google.com +short +time=2 >/dev/null 2>&1
 }
 
 test_dot_dns() {
     ensure_dig || return 1
-    dig @8.8.8.8 google.com +tls +short +time=3 >/dev/null 2>&1
+    dig @8.8.8.8 google.com +tls +short +time=3 >/dev/null 2>&1 ||
+        dig @1.1.1.1 google.com +tls +short +time=3 >/dev/null 2>&1
 }
 
 test_dnsmasq_local() {
