@@ -20,6 +20,7 @@ fi
 
 ACTION=$(echo "$PATH_INFO" | sed 's/^\///' | cut -d'/' -f1)
 
+
 respond_state() {
     json_success "$(multi_status_json)"
 }
@@ -32,6 +33,11 @@ case "$REQUEST_METHOD" in
         BODY=$(read_post_data)
         [ -n "$BODY" ] || BODY='{}'
         printf '%s' "$BODY" | jq -e 'type == "object"' >/dev/null 2>&1 || { json_error "Invalid JSON" 400; exit 0; }
+        # Self-heal on the owner's action (not on the panel's 20-second GET poll: a
+        # subscription refresh briefly has the old server file gone before it maps the
+        # group to the new one, and a poll then would drop the server for good). Servers
+        # deleted earlier leave multi.json here; no sing-box restart from this alone.
+        multi_prune_missing >/dev/null 2>&1
         STATE=$(multi_state)
 
         case "$ACTION" in
@@ -76,11 +82,26 @@ case "$REQUEST_METHOD" in
                 NEW=$(printf '%s' "$STATE" | jq -c --argjson b "$BODY" '
                     .members = ([$b.members[]? | strings]) | .subscriptions = ([$b.subscriptions[]? | strings])
                     | (if ($b.primary | type) == "string" and $b.primary != "" then .primary = $b.primary else . end)')
-                # Missing configs are refused outright (WireGuard/AmneziaWG take part as endpoints)
-                BAD=$(multi_catalog | jq -r --argjson st "$NEW" '
-                    (map({key: .id, value: .protocol}) | from_entries) as $p
-                    | [$st.members[] | if $p[.] == null then "notFound" else empty end] | first // empty')
-                [ -z "$BAD" ] || { json_error "multi.errors.$BAD" 400; exit 0; }
+                # A server that no longer exists (deleted, or gone with its subscription) is
+                # dropped from the request and named in the log — a page opened before the
+                # deletion must not block saving (WireGuard/AmneziaWG take part as endpoints)
+                CAT_IDS=$(multi_existing_ids)
+                GONE=$(printf '%s' "$NEW" | jq -r --argjson ok "${CAT_IDS:-[]}" '
+                    [.members[] | select(. as $m | $ok | index($m) | not)]
+                    + (if .primary != "" and (.primary as $p | $ok | index($p) | not) then [.primary] else [] end)
+                    | unique | join(" ")')
+                # ...except while a subscription refresh is replacing server files: a server
+                # may be moving to a new id right now; answer as before (the panel says
+                # "refresh the page") instead of dropping it silently
+                if [ -n "$GONE" ] && multi_refresh_running; then
+                    json_error "multi.errors.notFound" 400; exit 0
+                fi
+                if [ -n "$GONE" ]; then
+                    NEW=$(printf '%s' "$NEW" | jq -c --argjson ok "${CAT_IDS:-[]}" '
+                        .members = [.members[] | select(. as $m | $ok | index($m))]
+                        | if .primary != "" and (.primary as $p | $ok | index($p) | not) then .primary = (.members[0] // "") else . end')
+                    log_action "MULTI" "Request named servers that no longer exist, left out: $GONE"
+                fi
                 EFF=$(multi_effective "$NEW")
                 [ "$(printf '%s' "$EFF" | jq '.ids | length')" -gt 0 ] || { json_error "multi.errors.empty" 400; exit 0; }
                 # Ticked one by one beyond the limit: refuse. A big subscription is cut

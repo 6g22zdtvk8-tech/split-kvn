@@ -745,6 +745,14 @@ case "$REQUEST_METHOD" in
               else . end' "$CONFIG_FILE" "$TMP_POST" > "$TMP_FILE" 2>/dev/null
         rm -f "$TMP_POST"
         
+        # Did anything sing-box uses change? A new name alone (or only updated_at) must not
+        # rebuild the config nor restart sing-box
+        CONN_CHANGED=1
+        if [ -s "$TMP_FILE" ] && jq -e . "$TMP_FILE" >/dev/null 2>&1; then
+            jq -e -n --slurpfile a "$CONFIG_FILE" --slurpfile b "$TMP_FILE" \
+                '($a[0] | del(.name, .updated_at)) == ($b[0] | del(.name, .updated_at))' >/dev/null 2>&1 && CONN_CHANGED=0
+        fi
+
         if [ -s "$TMP_FILE" ] && jq -e . "$TMP_FILE" >/dev/null 2>&1; then
             mv "$TMP_FILE" "$CONFIG_FILE"
         else
@@ -753,10 +761,27 @@ case "$REQUEST_METHOD" in
             exit 0
         fi
         
-        # If this is active config - reapply
+        # Re-apply only what runs this server, by the mode it runs in. Before, the active
+        # server was always rebuilt as the single "vpn" outbound: in multi mode that replaced
+        # the whole group with one connection while multi.json still said "multi" (the
+        # group's checks then timed out) — reported by a user after renaming the main server.
         ACTIVE=$(get_active_config)
         REAPPLIED="false"
-        if [ "$ACTIVE" = "$ACTION" ]; then
+        IN_CFG_M=0; IN_CFG_X=0
+        jq -e --arg t "m-$ACTION" '[((.outbounds // []) + (.endpoints // []))[].tag] | index($t)' "$SINGBOX_CONFIG" >/dev/null 2>&1 && IN_CFG_M=1
+        jq -e --arg t "x-$ACTION" '[((.outbounds // []) + (.endpoints // []))[].tag] | index($t)' "$SINGBOX_CONFIG" >/dev/null 2>&1 && IN_CFG_X=1
+        if [ "$CONN_CHANGED" = "0" ]; then
+            :   # name only: nothing sing-box uses changed
+        elif multi_is_on; then
+            # a member of the shared group, or a server only for chosen domains (x-<id>):
+            # the group builder also rebuilds the per-domain servers (apply_via_rules)
+            if [ "$IN_CFG_M" = "1" ] || [ "$IN_CFG_X" = "1" ]; then
+                apply_multi_config && multi_restart_vpn && REAPPLIED="true"
+            fi
+        elif [ "$IN_CFG_X" = "1" ] && [ "$ACTIVE" != "$ACTION" ]; then
+            # one-server mode, a server only for chosen domains
+            apply_via_rules && singbox_restart && REAPPLIED="true"
+        elif [ "$ACTIVE" = "$ACTION" ]; then
             # Tag must be "vpn" to match route.final and DNS rules
             if apply_singbox_outbound "$CONFIG_FILE" "vpn"; then
                 singbox_restart
@@ -805,6 +830,9 @@ case "$REQUEST_METHOD" in
         
         rm -f "$CONFIG_FILE"
         log_action "CONFIG_DELETED" "ID: $ACTION"
+        # out of the multi-mode list too (members/primary), in single mode as well;
+        # multi_resync then rebuilds sing-box only if the running set changed
+        multi_prune_missing >/dev/null 2>&1
         multi_resync >/dev/null 2>&1
         json_success "{\"message\":\"Configuration deleted\"}"
         ;;

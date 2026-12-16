@@ -620,6 +620,59 @@ multi_save() {
     printf '%s' "$1" | jq -c '.' > "$tmp" 2>/dev/null && [ -s "$tmp" ] && mv "$tmp" "$MULTI_FILE" || { rm -f "$tmp"; return 1; }
 }
 
+# Drop servers whose config file is gone from multi.json (members, primary). A deleted
+# connection used to stay in "members": the panel sent it back on every apply and got
+# "one of the servers is gone", with no way to untick it (it is not listed). Works on the
+# raw file so every other setting stays; writes only when something was dropped.
+# Prints the dropped ids (space-separated), nothing when the file was clean.
+# Existence is the config FILE (id = file name), not the parsed catalog: one unreadable
+# config would empty the catalog and wipe the whole selection.
+multi_existing_ids() {
+    local f out=''
+    for f in "$VPN_CONFIGS_DIR"/*.json; do
+        [ -f "$f" ] || continue
+        f=${f##*/}; out="$out${out:+,}\"${f%.json}\""
+    done
+    echo "[$out]"
+}
+
+# A subscription refresh in progress (its server files are being replaced): one marker per
+# refresh, named by its pid, in RAM; a dead pid (crash, reboot) does not count.
+MULTI_REFRESH_DIR=/tmp/vpn-manager/sub-refresh
+multi_refresh_mark() {
+    mkdir -p "$MULTI_REFRESH_DIR" && : > "$MULTI_REFRESH_DIR/$$"
+    trap 'rm -f "$MULTI_REFRESH_DIR/$$"' EXIT
+}
+multi_refresh_unmark() { rm -f "$MULTI_REFRESH_DIR/$$"; }
+multi_refresh_running() {
+    local f
+    for f in "$MULTI_REFRESH_DIR"/*; do
+        [ -f "$f" ] || continue
+        kill -0 "${f##*/}" 2>/dev/null && return 0
+        rm -f "$f"
+    done
+    return 1
+}
+
+multi_prune_missing() {
+    [ -s "$MULTI_FILE" ] && jq -e 'type == "object"' "$MULTI_FILE" >/dev/null 2>&1 || return 0
+    # a server file may be missing only for a moment: the refresh maps the group itself
+    multi_refresh_running && return 0
+    local ids=$(multi_existing_ids)
+    local gone=$(jq -r --argjson ok "${ids:-[]}" '
+        [(.members // [])[] | strings | select(. as $m | $ok | index($m) | not)]
+        + (if (.primary // "") != "" and ((.primary) as $p | $ok | index($p) | not) then [.primary] else [] end)
+        | unique | join(" ")' "$MULTI_FILE" 2>/dev/null)
+    [ -n "$gone" ] || return 0
+    local new=$(jq -c --argjson ok "${ids:-[]}" '
+        .members = [(.members // [])[] | select(type == "string" and (. as $m | $ok | index($m)))]
+        | if (.primary // "") != "" and ((.primary) as $p | $ok | index($p) | not)
+          then .primary = (.members[0] // "") else . end' "$MULTI_FILE" 2>/dev/null)
+    [ -n "$new" ] && multi_save "$new" || return 0
+    log_action "MULTI" "Dropped servers that no longer exist: $gone"
+    echo "$gone"
+}
+
 # Configs that may take part: every config file as {id, name, protocol, subscription_id}
 multi_catalog() {
     local files=$(ls "$VPN_CONFIGS_DIR"/*.json 2>/dev/null)

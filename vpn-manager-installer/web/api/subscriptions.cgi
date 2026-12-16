@@ -1091,6 +1091,9 @@ case "$REQUEST_METHOD" in
                         # servers, or jq trouble) falls back to the old delete-everything path.
                         SKIP_REWRITE=""
                         ACTIVE_GONE=""
+                        # While server files are being replaced, multi_prune_missing must not
+                        # take a server between "old file gone" and "group follows" for deleted
+                        multi_refresh_mark
                         MULTI_BEFORE=$(multi_members_of_subscription "$ACTION")
                         OV_BEFORE=$(overrides_servers_of_subscription "$ACTION")
                         CURRENT_SERVERS=$(get_subscription_servers "$ACTION")
@@ -1288,6 +1291,7 @@ case "$REQUEST_METHOD" in
                         
                         log_action "SUBSCRIPTION_REFRESHED" "ID: $ACTION, Servers: $NEW_COUNT, Migrated: $MIGRATED_TO"
                         multi_follow_members "$ACTION" "$MULTI_BEFORE"
+                        multi_refresh_unmark
                         overrides_follow_servers "$ACTION" "$OV_BEFORE"
                         multi_resync >/dev/null 2>&1
                         
@@ -1380,6 +1384,7 @@ case "$REQUEST_METHOD" in
         fi
         
         log_action "SUBSCRIPTION_DELETED" "ID: $ACTION"
+        multi_prune_missing >/dev/null 2>&1
         multi_resync >/dev/null 2>&1
         json_success "{\"message\":\"Subscription deleted\"}"
         ;;
