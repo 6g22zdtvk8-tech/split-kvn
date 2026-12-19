@@ -3,7 +3,7 @@
 # DNS upstream fallback: plain UDP/TCP :53 → DoT via stubby (127.0.0.1:5453)
 #
 # dnsmasq listens on :5354 by default, settings "dnsmasq_port" (client DNS + ipset; 5353 is mDNS). Upstream is either:
-#   plain  — gateway + 8.8.8.8 / 1.1.1.1 (port 53)
+#   plain  — 8.8.8.8 / 1.1.1.1 / 8.8.4.4 (port 53), and the gateway when it serves DNS
 #   dot    — stubby DoT stub on 127.0.0.1:5453 (when outbound :53 is blocked)
 #
 # Does NOT use ndnproxy :53 — keeps system DNS independent (see auto-install-guide).
@@ -52,37 +52,100 @@ ensure_dig() {
     command -v dig >/dev/null 2>&1
 }
 
-# Both upstreams the config uses count: one server failing at the provider is not "port 53
-# closed". Checking 8.8.8.8 alone flipped the mode (and restarted DNS) every 15 minutes while
-# 8.8.8.8 alone was flaky, and sites stalled.
+# dig exits with 0 for NXDOMAIN and SERVFAIL too, so its exit code says nothing about the
+# answer (B62). Working DNS = NOERROR with an A record for a name that surely has one.
+# Prints OK or the reason: SERVFAIL, NXDOMAIN, REFUSED, NO_A, TIMEOUT
+# Usage: dns_answer <name> <seconds> <dig arguments: server, port, +tls>
+dns_answer() {
+    local name=$1 t=$2 out st
+    shift 2
+    out=$(dig -4 "$@" "$name" A +tries=1 +time="$t" +noall +comments +answer 2>/dev/null)
+    st=$(printf '%s\n' "$out" | sed -n 's/.*status: \([A-Z]*\).*/\1/p' | head -1)
+    if [ -z "$st" ]; then
+        echo TIMEOUT
+    elif [ "$st" != NOERROR ]; then
+        echo "$st"
+    elif printf '%s\n' "$out" | awk '$3 == "IN" && $4 == "A" && $5 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && $5 !~ /^(0|127)\./ {f=1} END {exit !f}'; then
+        echo OK
+    else
+        echo NO_A
+    fi
+}
+
+# One server, two names: a single lost packet or a single bad name is not a dead server
+# Usage: server_state <seconds> <dig arguments>; prints OK or the reason of the first name
+server_state() {
+    local t=$1 first; shift
+    first=$(dns_answer google.com "$t" "$@")
+    if [ "$first" = OK ] || [ "$(dns_answer ya.ru "$t" "$@")" = OK ]; then echo OK; else echo "$first"; fi
+}
+
+PUBLIC_DNS="8.8.8.8 1.1.1.1 8.8.4.4"
+
+# Every public upstream of the config counts: one server failing at the provider is not
+# "port 53 closed". Checking 8.8.8.8 alone flipped the mode (and restarted DNS) every 15
+# minutes while 8.8.8.8 alone was flaky, and sites stalled.
 test_plain_dns() {
     ensure_dig || return 1
-    dig @8.8.8.8 google.com +short +time=2 >/dev/null 2>&1 ||
-        dig @1.1.1.1 google.com +short +time=2 >/dev/null 2>&1
+    local s
+    for s in $PUBLIC_DNS; do
+        [ "$(server_state 2 "@$s")" = OK ] && return 0
+    done
+    return 1
 }
 
 test_dot_dns() {
     ensure_dig || return 1
-    dig @8.8.8.8 google.com +tls +short +time=3 >/dev/null 2>&1 ||
-        dig @1.1.1.1 google.com +tls +short +time=3 >/dev/null 2>&1
+    [ "$(server_state 5 @8.8.8.8 +tls)" = OK ] || [ "$(server_state 5 @1.1.1.1 +tls)" = OK ]
 }
 
 test_dnsmasq_local() {
-    local port="$1"
     ensure_dig || return 1
-    dig @127.0.0.1 -p "$port" google.com +short +time=2 >/dev/null 2>&1
+    [ "$(server_state 4 @127.0.0.1 -p "$1")" = OK ]
 }
 
 test_stubby_local() {
     ensure_dig || return 1
-    dig @127.0.0.1 -p "$STUBBY_PORT" google.com +short +time=2 >/dev/null 2>&1
+    [ "$(server_state 4 @127.0.0.1 -p "$STUBBY_PORT")" = OK ]
+}
+
+# The gateway to put into the config, or nothing. Many providers' gateways do not serve DNS.
+# One already in the config goes after two bad checks in a row, a new one comes in after
+# four good ones (an hour): a gateway that answers every other time must not restart
+# dnsmasq every 15 minutes. With no plain config yet the answer of this moment decides.
+# Usage: usable_gateway <gateway>
+GATEWAY_STATE=/tmp/vpn-manager/dns-gateway     # "<address> <good|bad> <times in a row>"
+usable_gateway() {
+    local gw=$1 now=bad a="" v="" n=0 listed=no
+    [ -n "$gw" ] || return 0
+    [ "$(server_state 2 "@$gw")" = OK ] && now=good
+    [ -f "$GATEWAY_STATE" ] && read -r a v n < "$GATEWAY_STATE"
+    case "$n" in ''|*[!0-9]*) n=0 ;; esac
+    if [ "$a" = "$gw" ] && [ "$v" = "$now" ]; then
+        # no writing once the answer is settled
+        [ $n -lt 4 ] && { n=$((n + 1)); echo "$gw $now $n" > "$GATEWAY_STATE"; }
+    else
+        n=1; mkdir -p "${GATEWAY_STATE%/*}"; echo "$gw $now 1" > "$GATEWAY_STATE"
+    fi
+    if ! grep -q '^# upstream-mode: plain' "$DNS_UPSTREAM_CONF" 2>/dev/null; then
+        [ $now = good ] && echo "$gw"
+        return 0
+    fi
+    grep -qx "server=$gw" "$DNS_UPSTREAM_CONF" && listed=yes
+    if [ $listed = yes ]; then
+        { [ $now = good ] || [ $n -lt 2 ]; } && echo "$gw"
+    else
+        [ $now = good ] && [ $n -ge 4 ] && echo "$gw"
+    fi
+    return 0
 }
 
 write_plain_upstream() {
     local port="$1"
     local gateway="$2"
+    local out="$3"
 
-    cat > "$DNS_UPSTREAM_CONF" << EOF
+    cat > "$out" << EOF
 # dnsmasq configuration for VPN Manager
 # Generated by dns-upstream-fallback.sh
 # upstream-mode: plain
@@ -96,14 +159,14 @@ no-resolv
 EOF
 
     if [ -n "$gateway" ]; then
-        cat >> "$DNS_UPSTREAM_CONF" << EOF
+        cat >> "$out" << EOF
 # Primary — default gateway
 server=$gateway
 
 EOF
     fi
 
-    cat >> "$DNS_UPSTREAM_CONF" << 'EOF'
+    cat >> "$out" << 'EOF'
 server=8.8.8.8
 server=1.1.1.1
 server=8.8.4.4
@@ -113,7 +176,7 @@ EOF
 write_dot_upstream() {
     local port="$1"
 
-    cat > "$DNS_UPSTREAM_CONF" << EOF
+    cat > "$2" << EOF
 # dnsmasq configuration for VPN Manager
 # Generated by dns-upstream-fallback.sh
 # upstream-mode: dot
@@ -266,15 +329,41 @@ apply_pinned() {
     return 0
 }
 
+# Puts a new config in place whole or not at all: on a full drive a half-written file would
+# leave dnsmasq without its port and servers, and the home without DNS.
+# Usage: install_upstream <new file>
+install_upstream() {
+    local next="${DNS_UPSTREAM_CONF%/*}/.upstream.$$"
+    if cp "$1" "$next" 2>/dev/null && cmp -s "$1" "$next" && grep -q '^server=' "$next" && mv "$next" "$DNS_UPSTREAM_CONF"; then
+        rm -f "$1"
+        return 0
+    fi
+    rm -f "$1" "$next"
+    log_warn "cannot write $DNS_UPSTREAM_CONF (is the drive full?), the old one stays"
+    return 1
+}
+
+# The settings of a config without comments (the panel changes the port line only)
+conf_body() { grep -vE '^[[:space:]]*(#|$)' "$1" 2>/dev/null; }
+
+# Writes the plain config and restarts dnsmasq only when the list really changes
 apply_plain_mode() {
     local port="$1"
     local gateway="$2"
     local do_restart="$3"
+    # compared in RAM: this runs every 15 minutes and must not write to the drive
+    local tmp="/tmp/vpn-manager/upstream.$$"
 
-    write_plain_upstream "$port" "$gateway"
+    mkdir -p /tmp/vpn-manager
+    write_plain_upstream "$port" "$gateway" "$tmp"
+    if [ "$(cat "$MODE_FILE" 2>/dev/null)" = plain ] && grep -q '^server=' "$tmp" && [ "$(conf_body "$tmp")" = "$(conf_body "$DNS_UPSTREAM_CONF")" ]; then
+        rm -f "$tmp"
+        return 2
+    fi
+    install_upstream "$tmp" || return 1
     echo "plain" > "$MODE_FILE"
     stop_stubby
-    log_ok "upstream: plain (gateway=${gateway:-none}, 8.8.8.8, 1.1.1.1)"
+    log_ok "upstream: plain (gateway=${gateway:-none}, $PUBLIC_DNS)"
 
     if [ "$do_restart" = "1" ]; then
         restart_dnsmasq
@@ -298,7 +387,9 @@ apply_dot_mode() {
         return 1
     }
 
-    write_dot_upstream "$port"
+    mkdir -p /tmp/vpn-manager
+    write_dot_upstream "$port" "/tmp/vpn-manager/upstream.$$"
+    install_upstream "/tmp/vpn-manager/upstream.$$" || return 1
     echo "dot" > "$MODE_FILE"
     log_ok "upstream: DoT via stubby (127.0.0.1:$STUBBY_PORT → tls://8.8.8.8 / 1.1.1.1)"
 
@@ -329,25 +420,22 @@ apply_dns_upstream() {
         shift
     done
 
-    local port gateway current_mode new_mode
+    local port gateway current_mode
     port=$(get_dnsmasq_port)
     gateway=$(get_default_gateway)
     current_mode=""
     [ -f "$MODE_FILE" ] && current_mode=$(cat "$MODE_FILE" 2>/dev/null)
 
-    if test_plain_dns; then
-        new_mode="plain"
-        if [ "$current_mode" = "plain" ] && grep -qx "port=$port" "$DNS_UPSTREAM_CONF" 2>/dev/null; then
-            [ "$quiet" = "0" ] && log_ok "upstream unchanged: plain"
-            return 0
-        fi
-        [ "$quiet" = "0" ] && log_info "outbound DNS port 53 OK — using plain upstream"
-        apply_plain_mode "$port" "$gateway" "$do_restart"
-        return $?
+    # A second look before leaving plain: a moment without internet is not a closed port 53
+    if test_plain_dns || { [ "$current_mode" = plain ] && sleep 5 && test_plain_dns; }; then
+        apply_plain_mode "$port" "$(usable_gateway "$gateway")" "$do_restart"
+        case $? in
+            2) [ "$quiet" = "0" ] && log_ok "upstream unchanged: plain"; return 0 ;;
+            *) return $? ;;
+        esac
     fi
 
     if test_dot_dns; then
-        new_mode="dot"
         if [ "$current_mode" = "dot" ] && grep -qx "port=$port" "$DNS_UPSTREAM_CONF" 2>/dev/null && test_dnsmasq_local "$port"; then
             [ "$quiet" = "0" ] && log_ok "upstream unchanged: dot (dnsmasq OK)"
             return 0
@@ -370,6 +458,9 @@ cmd_status() {
     echo "mode: $mode"
     echo "dnsmasq_port: $port"
     echo "plain_dns: $(test_plain_dns && echo OK || echo FAIL)"
+    local s gw; gw=$(get_default_gateway)
+    for s in $PUBLIC_DNS; do echo "  $s: $(server_state 2 "@$s")"; done
+    [ -n "$gw" ] && echo "gateway_dns: $(server_state 2 "@$gw") ($gw)"
     echo "dot_dns: $(test_dot_dns && echo OK || echo FAIL)"
     echo "dnsmasq_local: $(test_dnsmasq_local "$port" && echo OK || echo FAIL)"
     echo "stubby_local: $(test_stubby_local && echo OK || echo FAIL)"
