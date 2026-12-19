@@ -62,6 +62,15 @@ rules_unlock() {
 # Returns non-zero if some jump to $2 is left.
 move_mark_jumps() {
     local ipt=$1 from=$2 to=$3 match
+    # B61: the chain of Tailscale's traffic ends with a jump to one of ours
+    # (replaced in its place: the rule after it depends on the mark it leaves)
+    local n
+    n=$($ipt -t mangle -S KVN_TS 2>/dev/null | grep '^-A' | grep -n -- "-j $from\$" | head -1 | cut -d: -f1)
+    if [ -n "$n" ]; then
+        match=$($ipt -t mangle -S KVN_TS | grep '^-A' | sed -n "${n}p")
+        match=${match#-A KVN_TS }
+        $ipt -t mangle -R KVN_TS "$n" ${match% -j $from} -j "$to"
+    fi
     $ipt -t mangle -S PREROUTING 2>/dev/null | grep -- "-j $from\$" | while read -r match; do
         match=${match#-A PREROUTING }
         match=${match% -j $from}
@@ -77,7 +86,7 @@ move_mark_jumps() {
 # Usage: prepare_mark_chain iptables|ip6tables <chain>
 prepare_mark_chain() {
     local ipt=$1 chain=$2 new="${2}_NEW"
-    if $ipt -t mangle -S PREROUTING 2>/dev/null | grep -q -- "-j $new\$"; then
+    if { $ipt -t mangle -S PREROUTING; $ipt -t mangle -S KVN_TS; } 2>/dev/null | grep -q -- "-j $new\$"; then
         if $ipt -t mangle -L "$chain" -n >/dev/null 2>&1; then
             move_mark_jumps $ipt "$new" "$chain"
         else
@@ -842,6 +851,7 @@ all_in_place() {
         done
     done < "$DNSREDIR_SNAPSHOT"
     [ "$(current_ifset)" = "$(cat "$IFSET_SNAPSHOT" 2>/dev/null)" ] || return 1
+    tailscale_rules rules-ok || return 1
     return 0
 }
 
@@ -865,6 +875,14 @@ quick_restore() {
     done
     logger -t singbox-rules "quick-restore: $chain NOT restored, the full rebuild will follow"
     return 1
+}
+
+# B61: the rules of Tailscale's traffic hang on our mark chains (nothing to do on a
+# router where the panel does not run Tailscale)
+TAILSCALE_SCRIPT="$VPN_MANAGER_HOME/scripts/tailscale.sh"
+tailscale_rules() {
+    [ -f "$VPN_MANAGER_HOME/tailscale.json" ] && [ -x "$TAILSCALE_SCRIPT" ] || return 0
+    "$TAILSCALE_SCRIPT" "${1:-rules}" >/dev/null 2>&1
 }
 
 start() {
@@ -1302,6 +1320,8 @@ start() {
     # =========================================================================
     rules_unlock
 
+    tailscale_rules
+
     echo "Setting up FORWARD rules for TUN..."
     
     iptables -C FORWARD -i $TUN_INTERFACE -j ACCEPT 2>/dev/null || \
@@ -1598,6 +1618,9 @@ stop() {
         esac
     done
     
+    # B61: let go of the chains below, else they could not be deleted
+    iptables -t mangle -F KVN_TS 2>/dev/null
+
     # IPv4 mangle — remove MARK chains
     for iface in $ALL_IFACES; do
         iptables -t mangle -D PREROUTING -i $iface -j SING_BOX_MARK 2>/dev/null
@@ -1681,6 +1704,7 @@ stop() {
     ip -6 route del blackhole default metric $KILLSWITCH_METRIC table $TUN_TABLE 2>/dev/null
 
     rules_unlock
+    tailscale_rules
 
     # Keep ipset (DNS cache preserved)
     
@@ -1817,6 +1841,7 @@ case "$1" in
         # and the way into the tunnel, which lives outside our own chains
         ip link show $TUN_INTERFACE >/dev/null 2>&1 && tun_passage_restore >/dev/null
         dnsredir_restore >/dev/null
+        tailscale_rules
         ;;
     all-ok)
         # For the netfilter hook: 0 when the quick restore left nothing for a full rebuild

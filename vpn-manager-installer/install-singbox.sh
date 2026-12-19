@@ -1516,6 +1516,11 @@ install_vpn_manager() {
             log_ok "Network diagnostics switched on for $NET_DIAG_ON_INSTALL_HOURS h"
         fi
     fi
+    # B61: Tailscale run by the panel. Only the script; nothing starts until the owner asks
+    if [ -f "$SCRIPT_DIR/scripts/tailscale.sh" ]; then
+        sed 's/\r$//' "$SCRIPT_DIR/scripts/tailscale.sh" > "$VPN_MANAGER_HOME/scripts/tailscale.sh"
+        chmod +x "$VPN_MANAGER_HOME/scripts/tailscale.sh"
+    fi
     # B36: device policies in the router firmware
     if [ -f "$SCRIPT_DIR/scripts/keenetic-policies.sh" ]; then
         sed 's/\r$//' "$SCRIPT_DIR/scripts/keenetic-policies.sh" > "$VPN_MANAGER_HOME/scripts/keenetic-policies.sh"

@@ -5109,3 +5109,30 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .lt-select.lt-mode-equal { color: var(--accent-primary); border-color: var(--accent-primary); }
 .lt-multi-tol { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.6rem 0 0.2rem; font-size: 0.85rem; color: var(--text-secondary); }
 .lt-multi-tol select { width: auto; }
+
+/* B61: Tailscale (VPN server tab) */
+.ts-state { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
+.ts-state h3 { margin: 0 !important; }
+.ts-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-muted); flex: none; }
+.ts-dot.on { background: #3fb950; }
+.ts-dot.wait { background: #f0b429; }
+.ts-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.65rem 0; border-top: 1px solid var(--border-color); }
+.ts-row:first-of-type { border-top: 0; }
+.ts-row .l { min-width: 0; }
+.ts-row b { font-weight: 500; color: var(--text-primary); }
+.ts-row small { display: block; margin-top: 0.2rem; color: var(--text-muted); font-size: 0.8rem; line-height: 1.4; }
+.ts-row select { width: auto; flex: none; }
+.ts-row .toggle-switch { flex: none; }
+.ts-addr { display: flex; align-items: center; gap: 0.6rem; flex: none; justify-content: space-between; }
+.ts-addr a { color: var(--accent-primary); word-break: break-all; }
+.ts-link { display: block; padding: 0.6rem 0.75rem; margin: 0.75rem 0; background: var(--bg-tertiary); border-radius: var(--radius-sm); color: var(--accent-primary); word-break: break-all; font-size: 0.85rem; }
+.ts-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+.ts-steps { margin: 0.25rem 0 0 1.1rem; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.7; }
+.ts-p { color: var(--text-secondary); font-size: 0.875rem; line-height: 1.5; margin: 0; }
+.ts-err { color: #f0b429; margin-top: 0.75rem; }
+#ts-view .info-box { margin-top: 0.75rem; }
+@media (max-width: 600px) {
+    .srv-subtabs .subtab { padding: 0.6rem 0.4rem; font-size: 0.8rem; }
+    .ts-row.sel { flex-direction: column; align-items: stretch; }
+    .ts-row.sel select { width: 100%; }
+}

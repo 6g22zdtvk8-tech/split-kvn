@@ -37,6 +37,17 @@ stop_services() {
         log_ok "sing-box stopped"
     fi
     
+    # B61: Tailscale goes first, while its script and settings are still here
+    if [ -f /opt/etc/vpn-manager/tailscale.json ] && [ -x /opt/etc/vpn-manager/scripts/tailscale.sh ]; then
+        if /opt/etc/vpn-manager/scripts/tailscale.sh remove >/dev/null 2>&1; then
+            log_ok "Tailscale removed"
+        else
+            killall tailscaled 2>/dev/null || true
+            rm -f /opt/etc/init.d/S06tailscaled
+            log_warn "Tailscale stopped, its package is still installed: opkg remove tailscale"
+        fi
+    fi
+
     # Stop iptables rules
     if [ -f /opt/etc/init.d/S98singbox-rules ]; then
         /opt/etc/init.d/S98singbox-rules stop 2>/dev/null || true

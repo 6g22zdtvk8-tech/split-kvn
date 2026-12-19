@@ -398,6 +398,8 @@ case "$ACTION" in
             vpn_lan_no_password_mark clear
         fi
         vpn_lan_rebuild
+        # B61: over Tailscale the panel is open only while it has a password
+        [ -f "$VPN_MANAGER_HOME/tailscale.json" ] && "$VPN_MANAGER_HOME/scripts/tailscale.sh" rules >/dev/null 2>&1
 
         log_action "AUTH_MODE_CHANGED" "Mode changed: $AUTH_MODE -> $NEW_MODE"
         
@@ -452,6 +454,8 @@ case "$ACTION" in
         # B8: back to first_login (default password) — VPN clients lose the panel at once
         vpn_lan_no_password_mark clear
         vpn_lan_rebuild
+        # B61: over Tailscale the panel is open only while it has a password
+        [ -f "$VPN_MANAGER_HOME/tailscale.json" ] && "$VPN_MANAGER_HOME/scripts/tailscale.sh" rules >/dev/null 2>&1
 
         log_action "RECOVERY_SUCCESS" "Access restored, authorization reset"
         json_success "{\"message\":\"Access restored. Login with admin/admin to configure.\"}"

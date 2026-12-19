@@ -1098,6 +1098,69 @@
             'server.confirmRegenerate': 'Generate new credentials for "{name}"? Old ones will stop working.',
             'server.credentialsUpdated': 'Credentials for "{name}" updated',
             'server.notConfigured': 'VPN server is not configured. Reinstall Split-KVN for automatic setup.',
+            'server.tabUsers': 'Users and ports',
+            'ts.description': 'The router joins your Tailscale network. From a phone or a laptop you can open the panel and go online through your home, with no ports open to the internet.',
+            'ts.notInstalled': 'Not installed',
+            'ts.installInfo': 'You need a Tailscale account. The download is about 19 MB and takes about 50 MB on the drive.',
+            'ts.install': 'Install Tailscale',
+            'ts.installing': 'Installing…',
+            'ts.installingInfo': 'Usually takes a minute or two. You can leave this page, the installation goes on.',
+            'ts.removing': 'Removing…',
+            'ts.foreign': 'Tailscale is already on this router',
+            'ts.foreignInfo': 'It was not installed by the panel. The panel can take it over: the login stays, and it will run in the mode that works together with Split-KVN. Your own settings of it (home network access, DNS, exit node, launch options such as a proxy) will be reset.',
+            'ts.adopt': 'Let the panel run it',
+            'ts.loggedOut': 'Not logged in',
+            'ts.loggedOutInfo': 'Get a login link and open it on any device.',
+            'ts.login': 'Log in',
+            'ts.waitLink': 'Getting a login link…',
+            'ts.waitLinkInfo': 'Takes up to half a minute. The VPN has to be on: the router reaches Tailscale through it.',
+            'ts.waitLogin': 'Waiting for you to log in',
+            'ts.step1': 'Open the link and log in to your Tailscale account.',
+            'ts.step2': 'Confirm connecting the router.',
+            'ts.step3': 'This page will update by itself.',
+            'ts.open': 'Open',
+            'ts.copy': 'Copy',
+            'ts.cancel': 'Cancel',
+            'ts.online': 'Online',
+            'ts.offline': 'No connection to Tailscale',
+            'ts.offlineInfo': 'The router reaches Tailscale through the VPN. Check that the VPN works.',
+            'ts.stopped': 'Tailscale is not running',
+            'ts.stoppedInfo': 'It is checked every minute and started by itself. If this does not go away, write to support.',
+            'ts.name': 'Name in the network',
+            'ts.panel': 'Split-KVN panel over Tailscale',
+            'ts.panelHint': 'Opens from any device of your Tailscale network. SSH works at the same address, port {ports}: make sure its password is not the default one. Other devices at home are not reachable.',
+            'ts.panelNoPassword': 'Closed: the panel has no password. Set one and the address starts working.',
+            'ts.setPassword': 'Set a password',
+            'ts.expiry': 'Login is valid until',
+            'ts.expiryHint': 'The limit can be switched off on the Tailscale site: Machines → this router → Disable key expiry.',
+            'ts.noExpiry': 'no limit',
+            'ts.exitTitle': 'Internet through this router',
+            'ts.exit': 'Allow exit',
+            'ts.exitHint': 'On the phone, choose this router in Tailscale under Exit Node.',
+            'ts.policy': 'Rules for the traffic',
+            'ts.policyHint': 'The same as for the home segments. One set for all Tailscale devices.',
+            'ts.approve': 'One step left.',
+            'ts.approveHow': 'Allow the exit on the Tailscale site: Machines → this router → Edit route settings → Use as exit node.',
+            'ts.exitOffRules': 'The exit was switched off: the Split-KVN rules for it did not hold. Try switching it on again.',
+            'ts.logout': 'Leave the network',
+            'ts.remove': 'Remove Tailscale',
+            'ts.logoutConfirm': 'The router will leave your Tailscale network. If you opened the panel over Tailscale, the connection will be lost. Leave?',
+            'ts.removeConfirm': 'Tailscale will be removed from the router together with its login. If you opened the panel over Tailscale, the connection will be lost. Remove?',
+            'ts.removeOwnConfirm': 'The router will leave your Tailscale network and the panel will stop running Tailscale. The package itself stays: it was here before the panel. If you opened the panel over Tailscale, the connection will be lost. Continue?',
+            'ts.adoptConfirm': 'Your own Tailscale settings on the router will be reset, launch options such as a proxy included; the login stays. If Tailscale is your only way to this router, have another one ready. Continue?',
+            'errors.tsMissing': 'The Tailscale part of Split-KVN is missing. Reinstall the update.',
+            'errors.tsStatus': 'Could not read the state of Tailscale',
+            'errors.tsBusy': 'Another operation is still running, wait a little',
+            'errors.tsNoOwner': 'This router cannot filter Tailscale traffic (firmware model or IPv6 settings), so it cannot be installed safely',
+            'errors.tsNoRam': 'Not enough free memory on the router (about 90 MB is needed)',
+            'errors.tsNoSpace': 'Not enough space on the drive (about 100 MB is needed)',
+            'errors.tsNoPackage': 'The package was not found. Check the internet on the router and try again.',
+            'errors.tsInstall': 'Could not install Tailscale. Try again in a few minutes.',
+            'errors.tsStart': 'Tailscale did not start',
+            'errors.tsLogin': 'The login was not finished. Get a new link.',
+            'errors.tsRemove': 'Tailscale was stopped but could not be removed completely. Try again in a few minutes.',
+            'errors.tsExit': 'Could not change the exit setting',
+            'errors.tsPolicy': 'Could not change the rules',
             'server.lanAccess': 'Access to the panel and home network',
             'server.lanAccessLabel': 'VPN-server clients can reach',
             'server.lanAccessOff': 'No access',
@@ -2023,6 +2086,69 @@
             'server.confirmRegenerate': 'Сгенерировать новые данные для "{name}"? Старые перестанут работать.',
             'server.credentialsUpdated': 'Данные для "{name}" обновлены',
             'server.notConfigured': 'VPN-сервер не настроен. Переустановите Split-KVN для автоматической настройки.',
+            'server.tabUsers': 'Пользователи и порты',
+            'ts.description': 'Роутер входит в вашу сеть Tailscale. С телефона или ноутбука можно открыть панель и выйти в интернет через дом, не открывая портов наружу.',
+            'ts.notInstalled': 'Не установлен',
+            'ts.installInfo': 'Понадобится аккаунт Tailscale. Загрузка около 19 МБ, на флешке займёт примерно 50 МБ.',
+            'ts.install': 'Установить Tailscale',
+            'ts.installing': 'Устанавливается…',
+            'ts.installingInfo': 'Обычно минута-две. Страницу можно закрыть, установка продолжится.',
+            'ts.removing': 'Удаляется…',
+            'ts.foreign': 'На роутере уже есть Tailscale',
+            'ts.foreignInfo': 'Его поставила не панель. Панель может взять его под управление: вход сохранится, а работать он будет в режиме, совместимом со Split-KVN. Ваши настройки в нём (доступ в домашнюю сеть, DNS, выход в интернет, параметры запуска, например прокси) сбросятся.',
+            'ts.adopt': 'Передать панели',
+            'ts.loggedOut': 'Вход не выполнен',
+            'ts.loggedOutInfo': 'Получите ссылку для входа и откройте её на любом устройстве.',
+            'ts.login': 'Войти',
+            'ts.waitLink': 'Получаем ссылку для входа…',
+            'ts.waitLinkInfo': 'Занимает до полуминуты. VPN должен быть включён: роутер связывается с Tailscale через него.',
+            'ts.waitLogin': 'Ждёт входа',
+            'ts.step1': 'Откройте ссылку и войдите в свой аккаунт Tailscale.',
+            'ts.step2': 'Подтвердите подключение роутера.',
+            'ts.step3': 'Эта страница обновится сама.',
+            'ts.open': 'Открыть',
+            'ts.copy': 'Копировать',
+            'ts.cancel': 'Отмена',
+            'ts.online': 'В сети',
+            'ts.offline': 'Нет связи с Tailscale',
+            'ts.offlineInfo': 'Роутер связывается с Tailscale через VPN. Проверьте, что VPN работает.',
+            'ts.stopped': 'Tailscale не запущен',
+            'ts.stoppedInfo': 'Он проверяется раз в минуту и запускается сам. Если не проходит, напишите в поддержку.',
+            'ts.name': 'Имя в сети',
+            'ts.panel': 'Панель Split-KVN через Tailscale',
+            'ts.panelHint': 'Откроется с любого устройства вашей сети Tailscale. По этому же адресу работает SSH, порт {ports}: проверьте, что его пароль не стандартный. Другие устройства дома недоступны.',
+            'ts.panelNoPassword': 'Закрыта: у панели нет пароля. Задайте его, и адрес заработает.',
+            'ts.setPassword': 'Задать пароль',
+            'ts.expiry': 'Вход действует до',
+            'ts.expiryHint': 'Срок можно отключить на сайте Tailscale: Machines → этот роутер → Disable key expiry.',
+            'ts.noExpiry': 'без срока',
+            'ts.exitTitle': 'Интернет через этот роутер',
+            'ts.exit': 'Разрешить выход',
+            'ts.exitHint': 'На телефоне в Tailscale выберите этот роутер в пункте Exit Node.',
+            'ts.policy': 'Правила для трафика',
+            'ts.policyHint': 'Те же, что у домашних сегментов. Одни на все устройства Tailscale.',
+            'ts.approve': 'Остался один шаг.',
+            'ts.approveHow': 'Разрешите выход на сайте Tailscale: Machines → этот роутер → Edit route settings → Use as exit node.',
+            'ts.exitOffRules': 'Выход выключен: правила Split-KVN для него не удержались. Попробуйте включить снова.',
+            'ts.logout': 'Выйти из сети',
+            'ts.remove': 'Удалить Tailscale',
+            'ts.logoutConfirm': 'Роутер выйдет из вашей сети Tailscale. Если вы открыли панель через Tailscale, связь пропадёт. Выйти?',
+            'ts.removeConfirm': 'Tailscale будет удалён с роутера вместе со входом. Если вы открыли панель через Tailscale, связь пропадёт. Удалить?',
+            'ts.removeOwnConfirm': 'Роутер выйдет из вашей сети Tailscale, и панель перестанет им управлять. Сам пакет останется: он стоял до панели. Если вы открыли панель через Tailscale, связь пропадёт. Продолжить?',
+            'ts.adoptConfirm': 'Ваши настройки Tailscale на роутере сбросятся, в том числе параметры запуска, например прокси. Вход сохранится. Если Tailscale для вас единственный способ попасть на этот роутер, подготовьте запасной. Продолжить?',
+            'errors.tsMissing': 'Не найдена часть Split-KVN для Tailscale. Переустановите обновление.',
+            'errors.tsStatus': 'Не удалось узнать состояние Tailscale',
+            'errors.tsBusy': 'Предыдущее действие ещё выполняется, подождите немного',
+            'errors.tsNoOwner': 'Этот роутер не может отделить трафик Tailscale (дело в модели или в настройках IPv6), поэтому безопасно поставить его нельзя',
+            'errors.tsNoRam': 'На роутере мало свободной памяти (нужно около 90 МБ)',
+            'errors.tsNoSpace': 'На флешке мало места (нужно около 100 МБ)',
+            'errors.tsNoPackage': 'Пакет не найден. Проверьте интернет на роутере и попробуйте ещё раз.',
+            'errors.tsInstall': 'Не удалось установить Tailscale. Попробуйте через несколько минут.',
+            'errors.tsStart': 'Tailscale не запустился',
+            'errors.tsLogin': 'Вход не завершён. Получите новую ссылку.',
+            'errors.tsRemove': 'Tailscale остановлен, но удалить его до конца не удалось. Попробуйте через несколько минут.',
+            'errors.tsExit': 'Не удалось переключить выход',
+            'errors.tsPolicy': 'Не удалось сменить правила',
             'server.lanAccess': 'Доступ к панели и домашней сети',
             'server.lanAccessLabel': 'Клиентам VPN-сервера доступно',
             'server.lanAccessOff': 'Нет доступа',
@@ -2626,6 +2752,8 @@
             el.title = t(key);
         });
         
+        if (ts.data) renderTailscale(ts.data);
+
         // Update document title
         document.title = t('app.title');
 
@@ -3148,6 +3276,7 @@
             case 'server':
                 loadSSServerStatus();
                 loadVpnLanAccess();
+                loadTailscale();
                 break;
         }
     }
@@ -7709,6 +7838,7 @@
 
     function initEventListeners() {
         initMultiMode();
+        initTailscale();
         
         // Language selector
         const langSelect = document.getElementById('language-select');
@@ -9033,6 +9163,168 @@
             // On error the setting is unchanged and the select goes back
             select.value = state.vpnLanAccess || 'off';
         }
+    }
+
+    // ============================================
+    // Tailscale (B61), a subtab of "VPN server"
+    // ============================================
+    const TS_POLICIES = ['direct', 'split', 'vpnprimary', 'fullvpn'];
+    const ts = { timer: null, shown: '', data: null, busy: false };
+
+    function switchServerSubtab(name) {
+        $$('.subtab[data-srvtab]').forEach(b => b.classList.toggle('active', b.dataset.srvtab === name));
+        $('#srvtab-users')?.classList.toggle('hidden', name !== 'users');
+        $('#srvtab-tailscale')?.classList.toggle('hidden', name !== 'tailscale');
+        clearTimeout(ts.timer);
+        if (name === 'tailscale') loadTailscale();
+    }
+
+    function tsVisible() {
+        return state.currentTab === 'server' && !$('#srvtab-tailscale')?.classList.contains('hidden');
+    }
+
+    async function loadTailscale() {
+        clearTimeout(ts.timer);
+        if (!tsVisible()) return;
+        let wait = 15000;
+        try {
+            const data = await api('/tailscale.cgi');
+            if (!ts.busy) renderTailscale(data.data);
+            const d = data.data;
+            // While something is going on the page follows it closely
+            if (d.job_state === 'running' || d.auth_url || (d.exit && !d.exit_approved) || (d.managed && !d.online)) wait = 3000;
+        } catch (error) {
+            if (!ts.data) $('#ts-view').innerHTML = `<p class="ts-p ts-err">${escapeHtml(t(error.message))}</p>`;
+            wait = 5000;
+        }
+        clearTimeout(ts.timer);
+        if (tsVisible()) ts.timer = setTimeout(loadTailscale, document.hidden ? 60000 : wait);
+    }
+
+    function tsHead(dot, text) {
+        return `<div class="ts-state"><span class="ts-dot ${dot}"></span><h3>${escapeHtml(text)}</h3></div>`;
+    }
+    function tsButton(act, key, cls = 'btn-primary') {
+        return `<button type="button" class="btn ${cls}" data-ts="${act}">${escapeHtml(t(key))}</button>`;
+    }
+    function tsBlock(head, text, buttons) {
+        return `<div class="section-block">${head}<p class="ts-p">${escapeHtml(t(text))}</p>` +
+            (buttons ? `<div class="ts-btns">${buttons}</div>` : '') + '</div>';
+    }
+
+    function tailscaleHtml(d) {
+        const err = d.job_state === 'error' && d.job_error
+            ? `<p class="ts-p ts-err">${escapeHtml(t(d.job_error))}</p>` : '';
+        const removeBtn = tsButton('remove', 'ts.remove', 'btn-danger');
+
+        if (d.job_state === 'running' && (d.job === 'install' || d.job === 'adopt')) {
+            return tsBlock(tsHead('wait', t('ts.installing')), 'ts.installingInfo');
+        }
+        if (d.job_state === 'running' && d.job === 'remove') {
+            return `<div class="section-block">${tsHead('wait', t('ts.removing'))}</div>`;
+        }
+        if (!d.managed) {
+            return (d.installed
+                ? tsBlock(tsHead('', t('ts.foreign')), 'ts.foreignInfo', tsButton('adopt', 'ts.adopt'))
+                : tsBlock(tsHead('', t('ts.notInstalled')), 'ts.installInfo', tsButton('install', 'ts.install'))) + err;
+        }
+        if (!d.running) {
+            return tsBlock(tsHead('wait', t('ts.stopped')), 'ts.stoppedInfo', removeBtn) + err;
+        }
+        if (d.state !== 'Running') {
+            if (d.job_state === 'running' && d.job === 'login') {
+                // Only an https link of Tailscale itself is ever offered for a click
+                if (!/^https:\/\/login\.tailscale\.com\//.test(d.auth_url)) {
+                    return tsBlock(tsHead('wait', t('ts.waitLink')), 'ts.waitLinkInfo', tsButton('cancel', 'ts.cancel', 'btn-secondary'));
+                }
+                const url = escapeHtml(d.auth_url);
+                return `<div class="section-block">${tsHead('wait', t('ts.waitLogin'))}
+                    <ol class="ts-steps"><li>${escapeHtml(t('ts.step1'))}</li><li>${escapeHtml(t('ts.step2'))}</li><li>${escapeHtml(t('ts.step3'))}</li></ol>
+                    <a class="ts-link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>
+                    <div class="ts-btns"><a class="btn btn-primary" href="${url}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('ts.open'))}</a>
+                    ${tsButton('copy-link', 'ts.copy', 'btn-secondary')}${tsButton('cancel', 'ts.cancel', 'btn-secondary')}</div></div>`;
+            }
+            return tsBlock(tsHead('', t('ts.loggedOut')), 'ts.loggedOutInfo',
+                tsButton('login', 'ts.login') + removeBtn) + err;
+        }
+
+        const address = `http://${d.ip}:${d.web_port}`;
+        const expiry = d.key_expiry ? new Date(d.key_expiry) : null;
+        const options = TS_POLICIES.map(p =>
+            `<option value="${p}"${p === d.policy ? ' selected' : ''}>${escapeHtml(t('routing.policy.' + p))}</option>`).join('');
+        let note = '';
+        if (d.exit && !d.exit_approved) {
+            note = `<div class="info-box"><p><strong>${escapeHtml(t('ts.approve'))}</strong> ${escapeHtml(t('ts.approveHow'))}</p></div>`;
+        } else if (!d.exit && d.exit_off_reason) {
+            note = `<div class="info-box"><p>${escapeHtml(t('ts.exitOffRules'))}</p></div>`;
+        }
+        return `<div class="section-block">${tsHead(d.online ? 'on' : 'wait', t(d.online ? 'ts.online' : 'ts.offline'))}
+            ${d.online ? '' : `<p class="ts-p">${escapeHtml(t('ts.offlineInfo'))}</p>`}
+            <div class="ts-row"><div class="l"><b>${escapeHtml(t('ts.name'))}</b></div><span>${escapeHtml(d.name)}</span></div>
+            <div class="ts-row sel"><div class="l"><b>${escapeHtml(t('ts.panel'))}</b><small>${escapeHtml(d.password
+                ? t('ts.panelHint', { ports: d.ssh_ports.split(' ').pop() }) : t('ts.panelNoPassword'))}</small></div>
+                <span class="ts-addr">${d.password
+                ? `<a href="${escapeHtml(address)}" target="_blank" rel="noopener">${escapeHtml(address)}</a>${tsButton('copy-address', 'ts.copy', 'btn-secondary btn-sm')}`
+                : tsButton('password', 'ts.setPassword', 'btn-primary btn-sm')}</span></div>
+            <div class="ts-row"><div class="l"><b>${escapeHtml(t('ts.expiry'))}</b>${expiry ? `<small>${escapeHtml(t('ts.expiryHint'))}</small>` : ''}</div>
+                <span>${expiry ? expiry.toLocaleDateString(currentLanguage === 'ru' ? 'ru-RU' : 'en-GB') : escapeHtml(t('ts.noExpiry'))}</span></div></div>
+            <div class="section-block"><h3>${escapeHtml(t('ts.exitTitle'))}</h3>
+            <div class="ts-row"><div class="l"><b>${escapeHtml(t('ts.exit'))}</b><small>${escapeHtml(t('ts.exitHint'))}</small></div>
+                <label class="toggle-switch"><input type="checkbox" id="ts-exit"${d.exit ? ' checked' : ''}><span class="toggle-slider"></span></label></div>
+            <div class="ts-row sel"><div class="l"><b>${escapeHtml(t('ts.policy'))}</b><small>${escapeHtml(t('ts.policyHint'))}</small></div>
+                <select class="input-sm" id="ts-policy">${options}</select></div>${note}</div>
+            <div class="ts-btns">${tsButton('logout', 'ts.logout', 'btn-secondary')}${removeBtn}</div>${err}`;
+    }
+
+    function renderTailscale(d) {
+        const view = $('#ts-view');
+        if (!view || !d) return;
+        ts.data = d;
+        const html = tailscaleHtml(d);
+        // An open select or a focused button must not be redrawn under the owner's hand
+        if (html === ts.shown) return;
+        ts.shown = html;
+        view.innerHTML = html;
+    }
+
+    async function tsPost(action, body = {}) {
+        ts.busy = true;
+        $$('#ts-view button, #ts-view input, #ts-view select').forEach(el => { el.disabled = true; });
+        try {
+            await api(`/tailscale.cgi/${action}`, { method: 'POST', body: JSON.stringify(body) });
+        } catch (error) {
+            const text = t(error.message);
+            showToast(text || t('errors.unknown'), 'error');
+        } finally {
+            ts.busy = false;
+            ts.shown = '';
+            loadTailscale();
+        }
+    }
+
+    function initTailscale() {
+        $$('.subtab[data-srvtab]').forEach(b => b.addEventListener('click', () => switchServerSubtab(b.dataset.srvtab)));
+        const view = $('#ts-view');
+        view?.addEventListener('click', e => {
+            const act = e.target.closest('[data-ts]')?.dataset.ts;
+            if (!act) return;
+            const d = ts.data || {};
+            if (act === 'copy-link') return copyToClipboard(d.auth_url);
+            if (act === 'copy-address') return copyToClipboard(`http://${d.ip}:${d.web_port}`);
+            if (act === 'password') {
+                elements.settingsBtn?.click();
+                setTimeout(() => $('#btn-enable-password')?.click(), 50);
+                return;
+            }
+            const ask = act === 'remove' && d.own ? 'removeOwn' : act;
+            if (['logout', 'remove', 'adopt'].includes(act) && !confirm(t(`ts.${ask}Confirm`))) return;
+            tsPost(act);
+        });
+        view?.addEventListener('change', e => {
+            if (e.target.id === 'ts-exit') tsPost('exit', { enabled: e.target.checked });
+            if (e.target.id === 'ts-policy') tsPost('policy', { policy: e.target.value });
+        });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && tsVisible()) loadTailscale(); });
     }
 
     function updateSSServerUI() {

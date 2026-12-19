@@ -1103,6 +1103,18 @@
                         <!-- TODO: Port button temporarily disabled - requires ndmc commands refinement -->
                     </div>
                     
+                    <nav class="subtabs srv-subtabs">
+                        <button type="button" class="subtab active" data-srvtab="users"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.870"/></svg><span data-i18n="server.tabUsers">Users and ports</span></button>
+                        <button type="button" class="subtab" data-srvtab="tailscale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="5" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7 10.5l3-3.5M14 7l3 3.500M17 13.500l-3 3.500M10 17l-3-3.500"/></svg><span>Tailscale</span><span class="pro-badge">PRO</span></button>
+                    </nav>
+
+                    <!-- Tailscale on this router (B61), drawn by app.js -->
+                    <div id="srvtab-tailscale" class="hidden">
+                        <p class="section-description" data-i18n="ts.description">The router joins your Tailscale network.</p>
+                        <div id="ts-view"><div class="loading" data-i18n="common.loading">Loading...</div></div>
+                    </div>
+
+                    <div id="srvtab-users">
                     <p class="section-description" data-i18n="server.description">
                         VPN Server allows external connections to the router.
                         Client traffic is routed by the same rules as local devices.
@@ -1204,6 +1216,7 @@
                         <div class="user-list" id="ssserver-users">
                             <div class="loading" data-i18n="common.loading">Loading...</div>
                         </div>
+                    </div>
                     </div>
                 </div>
             </section>

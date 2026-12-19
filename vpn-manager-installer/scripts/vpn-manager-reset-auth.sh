@@ -48,3 +48,7 @@ echo ""
 echo "Access to VPN Manager is now open without password."
 echo "Enable password in Settings if needed."
 echo "═══════════════════════════════════════════"
+
+# B61: over Tailscale the panel is open only while it has a password
+[ -f /opt/etc/vpn-manager/tailscale.json ] && /opt/etc/vpn-manager/scripts/tailscale.sh rules >/dev/null 2>&1
+exit 0

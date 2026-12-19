@@ -11,6 +11,11 @@ PIDFILE="/opt/var/run/sing-box.pid"
 # Check that sing-box is installed
 [ -x /opt/etc/init.d/S98singbox-rules ] || exit 0
 
+# B61: the rules that keep Tailscale's traffic off the router's local ports are needed
+# with the VPN stopped too (nothing here on a router without it)
+TS=/opt/etc/vpn-manager/scripts/tailscale.sh
+[ -f /opt/etc/vpn-manager/tailscale.json ] && [ -x "$TS" ] && ( "$TS" rules >/dev/null 2>&1 </dev/null & )
+
 # Check that sing-box is running (via PID file, fast check)
 if [ -f "$PIDFILE" ]; then
     PID=$(cat "$PIDFILE" 2>/dev/null)
