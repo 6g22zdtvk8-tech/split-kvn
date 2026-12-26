@@ -68,6 +68,8 @@ ECHO_WINDOW=15
     # last successful build saved (a no-op if they are still there); new connections
     # opened in the gap would otherwise stay on the internet port for their whole life.
     # The full rebuild below still follows after the pause.
+    # B64: it also puts back the working route of table 100 if it went missing, so the
+    # early exits below (echo, all-ok) can no longer hide a VPN that drops everything.
     /opt/etc/init.d/S98singbox-rules quick-restore >/dev/null 2>&1
 
     # An echo of our own rebuild: it ended a moment ago and the chains were untouched when

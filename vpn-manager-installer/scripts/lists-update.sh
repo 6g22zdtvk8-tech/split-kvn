@@ -268,15 +268,28 @@ update_vpnclient_routing() {
         . "$common_sh"
         
         if command -v update_vpnclient_rules >/dev/null 2>&1; then
+            # B64: the lists are written into config.json. When the file comes out the
+            # same, a restart changes nothing and only drops every connection for a few
+            # seconds (and once left table 100 without its route). It used to happen
+            # every night, lists changed or not.
+            prev="/tmp/lists-update.prev.$$"
+            cp "$SINGBOX_CONFIG" "$prev" 2>/dev/null
             if update_vpnclient_rules; then
                 log "VPN client routing rules updated"
-                # Restart sing-box to apply new rules
-                if command -v singbox_restart >/dev/null 2>&1; then
+                if cmp -s "$prev" "$SINGBOX_CONFIG"; then
+                    log "sing-box config unchanged, no restart"
+                # A VPN the user stopped stays stopped: singbox_restart would clear the
+                # stop flag and start it
+                elif ! check_singbox_running; then
+                    log "sing-box config changed; sing-box is not running, not started"
+                elif command -v singbox_restart >/dev/null 2>&1; then
                     singbox_restart
-                    log "sing-box restarted"
+                    log "sing-box restarted (config changed)"
                 fi
+                rm -f "$prev"
                 return 0
             else
+                rm -f "$prev"
                 log "WARNING: Failed to update VPN client routing rules"
                 return 1
             fi

@@ -852,6 +852,11 @@ all_in_place() {
     done < "$DNSREDIR_SNAPSHOT"
     [ "$(current_ifset)" = "$(cat "$IFSET_SNAPSHOT" 2>/dev/null)" ] || return 1
     tailscale_rules rules-ok || return 1
+    # B64: intact firewall rules do not make a working VPN — with the tunnel ready but
+    # only the blackhole in table 100 every listed connection is dropped
+    if tun_ready && ! tun_route_present; then
+        return 1
+    fi
     return 0
 }
 
@@ -875,6 +880,46 @@ quick_restore() {
     done
     logger -t singbox-rules "quick-restore: $chain NOT restored, the full rebuild will follow"
     return 1
+}
+
+# B64: singbox0 is ready to carry the VPN: sing-box runs, the user has not stopped it,
+# and the link is UP. Only then must table 100 hold the working route; otherwise the
+# kill-switch blackhole alone is the right state.
+tun_ready() {
+    [ -f /opt/var/run/sing-box.stopped ] && return 1
+    local pid
+    pid=$(cat /opt/var/run/sing-box.pid 2>/dev/null)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+    ip link show $TUN_INTERFACE 2>/dev/null | grep -q '[<,]UP[,>]'
+}
+
+tun_route_present() {
+    ip route show table $TUN_TABLE 2>/dev/null | grep -q "^default dev $TUN_INTERFACE "
+}
+
+# B64: the working route of table 100 back if it went missing while the tunnel is ready
+# (a failed add at sing-box start, or a route deleted later). Called every minute from
+# cron (the apply-ipv6-pending line every router has) and from quick-restore, the first
+# step of every netfilter event. It only adds the one route: never touches the blackhole,
+# never starts or restarts anything. A failure is logged once, not every minute.
+TUN_ROUTE_FAIL_MARK=/tmp/singbox-route-fail
+tun_route_ensure() {
+    tun_ready || return 0
+    if tun_route_present; then
+        rm -f $TUN_ROUTE_FAIL_MARK
+        return 0
+    fi
+    local err rc ifx
+    err=$(ip route replace default dev $TUN_INTERFACE table $TUN_TABLE 2>&1); rc=$?
+    ip -6 route replace default dev $TUN_INTERFACE table $TUN_TABLE 2>/dev/null
+    ifx=$(cat /sys/class/net/$TUN_INTERFACE/ifindex 2>/dev/null)
+    if [ $rc -eq 0 ] && tun_route_present; then
+        logger -t singbox-rules "route-check: table $TUN_TABLE had no route via $TUN_INTERFACE (only the kill switch), put back (ifindex $ifx)"
+        rm -f $TUN_ROUTE_FAIL_MARK
+    elif [ ! -f $TUN_ROUTE_FAIL_MARK ]; then
+        logger -t singbox-rules "route-check: table $TUN_TABLE has no route via $TUN_INTERFACE, adding failed (rc $rc, ifindex $ifx): ${err:-not in the table after adding}; retrying every minute"
+        : > $TUN_ROUTE_FAIL_MARK
+    fi
 }
 
 # B61: the rules of Tailscale's traffic hang on our mark chains (nothing to do on a
@@ -1841,6 +1886,9 @@ case "$1" in
         # and the way into the tunnel, which lives outside our own chains
         ip link show $TUN_INTERFACE >/dev/null 2>&1 && tun_passage_restore >/dev/null
         dnsredir_restore >/dev/null
+        # B64: and the working route of table 100. Runs on every netfilter event, before
+        # the hook's early exits (all-ok, echo of our own rebuild) can skip anything.
+        tun_route_ensure
         tailscale_rules
         ;;
     all-ok)
@@ -1874,7 +1922,14 @@ case "$1" in
         load_subnets
         echo "Subnets reloaded"
         ;;
+    route-check)
+        # B64: by hand, the same check as every minute from cron
+        tun_route_ensure
+        ;;
     apply-ipv6-pending)
+        # B64: the every-minute check of table 100 rides on this cron line: every router
+        # has it (the installer writes it, S99 ensure_cron_jobs puts it back at boot)
+        tun_route_ensure
         # Obrabotka deferred zaprosa on izmenenie IPv6 (is called from cron)
         PENDING_FILE="/tmp/ipv6-pending"
         if [ -f "$PENDING_FILE" ]; then
@@ -1933,7 +1988,7 @@ case "$1" in
         fi
         ;;
     *)
-        echo "Usage: $0 {start|stop|restart|restart-rules|reload|warmup|update-cache|apply-ipv6|get-ipv6-status|status}"
+        echo "Usage: $0 {start|stop|restart|restart-rules|reload|route-check|warmup|update-cache|apply-ipv6|get-ipv6-status|status}"
         exit 1
         ;;
 esac

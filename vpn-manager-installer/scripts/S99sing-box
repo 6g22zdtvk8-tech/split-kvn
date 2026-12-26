@@ -229,20 +229,44 @@ start() {
             SINGBOX_PID=$!
             echo $SINGBOX_PID > "$PIDFILE"
             
-            # Wait for TUN interface to appear, then add policy route
+            # B64: the policy route goes in once singbox0 is UP, not merely present.
+            # The kernel refuses a route on a link that is still down ("Network is
+            # down"); the old loop dropped that error, logged success anyway and never
+            # tried again, so table 100 kept only the kill-switch blackhole and all
+            # VPN-listed traffic was dropped until the next restart. Now the route is
+            # read back from the table before success is logged, with retries for up
+            # to 30 s. If it still is not there, the every-minute check in
+            # S98singbox-rules (tun_route_ensure) keeps trying.
             (
                 TUN_IF="singbox0"
                 TUN_TABLE=100
-                TUN_FWMARK="0x100"
-                for i in 1 2 3 4 5 6 7 8 9 10; do
-                    if ip link show "$TUN_IF" >/dev/null 2>&1; then
-                        ip route replace default dev "$TUN_IF" table $TUN_TABLE 2>/dev/null
-                        ip -6 route replace default dev "$TUN_IF" table $TUN_TABLE 2>/dev/null
-                        logger -t singbox-boot "TUN route added: table $TUN_TABLE -> $TUN_IF"
-                        break
-                    fi
+                i=0; rc=""; err=""; ifx=""; told=""
+                while [ $i -lt 30 ]; do
+                    i=$((i + 1))
                     sleep 1
+                    # Stopped by the user, or this sing-box is gone: nothing to route to
+                    [ -f "$STOP_FLAG" ] && exit 0
+                    kill -0 $SINGBOX_PID 2>/dev/null || exit 0
+                    ifx=$(cat /sys/class/net/$TUN_IF/ifindex 2>/dev/null) || continue
+                    ip link show "$TUN_IF" 2>/dev/null | grep -q '[<,]UP[,>]' || continue
+                    err=$(ip route replace default dev "$TUN_IF" table $TUN_TABLE 2>&1); rc=$?
+                    ip -6 route replace default dev "$TUN_IF" table $TUN_TABLE 2>/dev/null
+                    # Same ifindex before and after: the route points at this singbox0,
+                    # not at one that was torn down and made again in between
+                    if [ $rc -eq 0 ] &&
+                        ip route show table $TUN_TABLE 2>/dev/null | grep -q "^default dev $TUN_IF " &&
+                        [ "$(cat /sys/class/net/$TUN_IF/ifindex 2>/dev/null)" = "$ifx" ]; then
+                        logger -t singbox-boot "TUN route added: table $TUN_TABLE -> $TUN_IF (ifindex $ifx, after ${i}s)"
+                        exit 0
+                    fi
+                    [ -n "$err" ] || err="not in table $TUN_TABLE after adding"
+                    # The first refusal goes to the log with its reason, not all thirty
+                    if [ -z "$told" ]; then
+                        logger -t singbox-boot "TUN route not in place yet (try $i, rc $rc, ifindex $ifx): $err"
+                        told=1
+                    fi
                 done
+                logger -t singbox-boot "TUN route NOT added in ${i}s (rc ${rc:-none}, ifindex ${ifx:-none}): ${err:-$TUN_IF never came up}; the minute check keeps trying"
             ) &
             
             # Wait for sing-box completion
