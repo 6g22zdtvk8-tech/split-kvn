@@ -570,6 +570,14 @@ run_check() {
         # Use fast mode: skip iptables/ipset reapply (rules already in place from boot
         # and don't depend on which outbound is active). Saves ~1-2s per attempt.
         if ! apply_config_and_restart "$next_id" "fast"; then
+            # sing-box does not take this server (B67): that is the server's fault, the next one
+            if [ -n "$CFG_ERR" ] && singbox_skipped_ids | grep -qxF "$next_id"; then
+                log "Switch to $(config_label "$next_id") failed: sing-box does not accept it ($CFG_ERR) — trying next"
+                mark_failed "$next_id"
+                current_id="$next_id"
+                attempt=$((attempt + 1))
+                continue
+            fi
             log "Switch to $(config_label "$next_id") failed (apply error) — aborting cascade"
             # Don't blacklist next_id — apply error is a local issue, not a network one.
             return 1

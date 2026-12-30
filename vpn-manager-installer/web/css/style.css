@@ -1395,7 +1395,7 @@ select {
     padding: 0.125rem 0.375rem;
     font-size: 0.625rem;
     font-weight: 600;
-    text-transform: uppercase;
+    white-space: nowrap;
     background: var(--bg-tertiary);
     border-radius: 3px;
     margin-right: 0.375rem;
@@ -1495,7 +1495,7 @@ select {
     padding: 0.125rem 0.375rem;
     font-size: 0.625rem;
     font-weight: 600;
-    text-transform: uppercase;
+    white-space: nowrap;
     background: var(--bg-secondary);
     border-radius: 3px;
     color: var(--text-muted);
@@ -5071,7 +5071,28 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .multi-role.reserved { color: #f0b429; border-color: rgba(240, 180, 41, 0.6); background: rgba(240, 180, 41, 0.08); }
 .config-role-sep { margin: 0.6rem 0 0.3rem; padding-top: 0.5rem; border-top: 1px dashed var(--border-color); font-size: 0.75rem; color: #f0b429; text-transform: uppercase; letter-spacing: 0.04em; }
 .ltm-list { display: flex; flex-direction: column; gap: 0.3rem; max-height: 55vh; overflow-y: auto; margin-bottom: 0.5rem; }
-.ltm-item { display: flex; gap: 0.5rem; align-items: center; padding: 0.25rem 0; cursor: pointer; }
+.ltm-item { display: flex; gap: 0.5rem; align-items: center; padding: 0.25rem 0; cursor: pointer; flex: 0 0 auto; }
+/* B65: the ticked servers on top (always in sight), then the search and the rest */
+#lt-multi-list.ltm-list { max-height: 34vh; }
+#lt-multi-picked.ltm-list { max-height: 34vh; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem; }
+.ltm-item.picked label { display: flex; gap: 0.5rem; align-items: center; flex: 1 1 auto; min-width: 0; margin: 0; cursor: pointer; }
+.ltm-item input[type=checkbox] { flex: 0 0 auto; width: auto; margin: 0; accent-color: var(--accent-primary); }
+.ltm-text { display: flex; flex-direction: column; min-width: 0; }
+.ltm-name { color: var(--text-primary); font-size: 0.875rem; overflow-wrap: anywhere; }
+.ltm-sub { color: var(--text-secondary); font-size: 0.72rem; }
+.ltm-num { flex: 0 0 1.5rem; height: 1.5rem; line-height: 1.5rem; text-align: center; border-radius: 50%; background: var(--accent-primary); color: #0b1a1d; font-size: 0.78rem; font-weight: 700; }
+/* big enough for a finger */
+.ltm-move { flex: 0 0 auto; width: 2.5rem; height: 2.25rem; padding: 0; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text-primary); font-size: 0.8rem; cursor: pointer; }
+.ltm-move:disabled { opacity: 0.3; cursor: default; }
+.ltm-move:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.ltm-filter { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
+.ltm-filter #lt-multi-search { flex: 1 1 55%; width: auto; min-width: 0; padding: 0.45rem 0.7rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); font-family: inherit; }
+.ltm-filter select.lt-select { flex: 0 1 45%; min-width: 0; max-width: 14rem; }
+.lt-multi-tol.hidden { display: none; }
+/* B65: the AI section of the lists table and its subgroups */
+.lt-table tr.lt-sec td { background: rgba(0, 188, 212, 0.16); color: var(--accent-primary); font-weight: 600; }
+.lt-table tr.lt-sec-rest td { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.lt-table tr.lt-subgrp td:nth-child(2) { padding-left: 1.25rem; }
 .multi-badge.reserved-role { color: #f0b429; border-color: rgba(240, 180, 41, 0.6); }
 .multi-row .multi-role-select { grid-area: badge; width: 100%; max-width: 100%; font-size: 0.8rem; padding: 0.3rem 0.5rem; }
 .multi-role-select.main { border-color: var(--accent-primary); color: var(--accent-primary); }
@@ -5095,13 +5116,20 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .multi-strategy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
 .multi-strategy-row .multi-strategy { margin-bottom: 0; }
 .multi-tolerance { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-secondary); }
+/* B67: how often the servers are checked, with its hint on a line of its own */
+.multi-interval-hint { flex: 1 0 100%; font-size: 0.75rem; line-height: 1.35; opacity: 0.85; }
+#multi-interval { flex: 1 1 100%; }
+/* a server sing-box does not accept: the reason wraps, it can be long */
+.multi-skipped { display: block; margin-top: 0.15rem; color: var(--status-warning); font-size: 0.75rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
 .multi-tolerance select { width: auto; padding: 0.2rem 0.4rem; font-size: 0.82rem; }
 /* the domains chip lives on the sub line: let it wrap below instead of being cut off */
 .multi-row-sub:has(.multi-domains) { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.35rem; }
 .multi-row-sub .multi-domains { margin-left: 0; }
+/* the kind of the server is longer than the bare protocol: on a phone the subscription goes below it */
+@media (max-width: 600px) { .multi-row-sub { white-space: normal; overflow-wrap: anywhere; } }
 .config-role-sep .role-sep-hint { display: block; margin-top: 0.2rem; text-transform: none; letter-spacing: 0; font-size: 0.75rem; color: var(--text-secondary); text-decoration: none; }
 .config-role-sep .role-sep-hint:hover { color: var(--accent-primary); text-decoration: underline; }
-/* B45/B46: the «Main server» column and its help */
+/* B45/B46: the «Shared server» column and its help */
 .lt-help { border: none; background: transparent; color: var(--text-secondary); cursor: pointer; padding: 0 0.15rem; font-size: 0.85rem; }
 .lt-help:hover { color: var(--accent-primary); }
 .lt-mode-pop { max-width: 22rem; display: block; font-size: 0.8rem; line-height: 1.4; color: var(--text-primary); padding: 0.7rem 0.8rem; }

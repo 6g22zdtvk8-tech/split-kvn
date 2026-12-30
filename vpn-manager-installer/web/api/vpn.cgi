@@ -57,7 +57,8 @@ case "$REQUEST_METHOD" in
                     [ -n "$CNAME" ] || CNAME="$CID"
                     ROW=$(jq -c -n --arg id "$CID" --arg name "$CNAME" \
                         --arg protocol "$PROTO" --arg kind "$KIND" \
-                        '{id:$id,name:$name,protocol:$protocol,kind:$kind}' 2>/dev/null)
+                        --arg sec "$(cfg_get "$f" security)" --arg tr "$(cfg_get "$f" transport_type)" \
+                        '{id:$id,name:$name,protocol:$protocol,security:$sec,transport_type:$tr,kind:$kind}' 2>/dev/null)
                     [ -n "$ROW" ] || continue
                     [ $FIRST -eq 0 ] && ITEMS="$ITEMS,"
                     ITEMS="$ITEMS$ROW"
@@ -102,10 +103,13 @@ case "$REQUEST_METHOD" in
                     CNAME=$(cfg_get "$F" name)
                     [ -n "$CNAME" ] || CNAME="$cid"
                     PROTO=$(cfg_get "$F" protocol)
+                    # the kind of the server, for the label only
+                    SEC=$(cfg_get "$F" security); TR=$(cfg_get "$F" transport_type)
 
                     if LINK=$(config_to_link "$F") && [ -n "$LINK" ]; then
                         ROW=$(jq -c -n --arg name "$CNAME" --arg protocol "$PROTO" --arg link "$LINK" \
-                            '{kind:"config", name:$name, protocol:$protocol, link:$link}' 2>/dev/null)
+                            --arg sec "$SEC" --arg tr "$TR" \
+                            '{kind:"config", name:$name, protocol:$protocol, security:$sec, transport_type:$tr, link:$link}' 2>/dev/null)
                         [ -n "$ROW" ] || continue
                         [ $LFIRST -eq 0 ] && LINKS="$LINKS,"
                         LINKS="$LINKS$ROW"
@@ -113,7 +117,8 @@ case "$REQUEST_METHOD" in
                     elif CONF=$(config_to_conf "$F") && [ -n "$CONF" ]; then
                         ROW=$(jq -c -n --arg name "$CNAME" --arg protocol "$PROTO" \
                             --arg filename "${cid}.conf" --arg content "$CONF" \
-                            '{name:$name, protocol:$protocol, filename:$filename, content:$content}' 2>/dev/null)
+                            --arg sec "$SEC" --arg tr "$TR" \
+                            '{name:$name, protocol:$protocol, security:$sec, transport_type:$tr, filename:$filename, content:$content}' 2>/dev/null)
                         [ -n "$ROW" ] || continue
                         [ $FFIRST -eq 0 ] && FILES="$FILES,"
                         FILES="$FILES$ROW"
@@ -303,7 +308,7 @@ case "$REQUEST_METHOD" in
                     ENCRYPTION=$(json_get_value "$POST_DATA" "encryption")
                     SECURITY=$(json_get_value "$POST_DATA" "security")
                     SNI=$(json_get_value "$POST_DATA" "sni")
-                    FINGERPRINT=$(json_get_value "$POST_DATA" "fingerprint")
+                    FINGERPRINT=$(normalize_fingerprint "$(json_get_value "$POST_DATA" "fingerprint")")
                     PUBLIC_KEY=$(json_get_value "$POST_DATA" "public_key")
                     SHORT_ID=$(json_get_value "$POST_DATA" "short_id")
                     TRANSPORT_TYPE=$(json_get_value "$POST_DATA" "transport_type")
@@ -552,7 +557,9 @@ case "$REQUEST_METHOD" in
                     fi
                     
                     # Play means one server: leave multi mode (the ticks stay for next time)
+                    MULTI_BEFORE=""
                     if multi_is_on; then
+                        MULTI_BEFORE=$(multi_state)
                         multi_save "$(multi_state | jq -c '.mode = "single"')"
                         log_action "MULTI" "Mode: one connection (Play on $ACTION)"
                     fi
@@ -601,7 +608,9 @@ case "$REQUEST_METHOD" in
                             json_error "Configuration applied but VPN failed to start" 500
                         fi
                     else
-                        json_error "Failed to apply configuration" 500
+                        # sing-box does not take this server: what ran before still runs (B67)
+                        [ -n "$MULTI_BEFORE" ] && multi_save "$MULTI_BEFORE"
+                        json_error "$(singbox_reject_error "Failed to apply configuration")" 500
                     fi
                     ;;
                     
@@ -768,6 +777,9 @@ case "$REQUEST_METHOD" in
         ACTIVE=$(get_active_config)
         REAPPLIED="false"
         IN_CFG_M=0; IN_CFG_X=0
+        # a server sing-box refused before is not in the config, but it belongs there: with the
+        # new data it is tried again (B67)
+        [ -s "$SKIPPED_SERVERS" ] && jq -e --arg i "$ACTION" 'has($i)' "$SKIPPED_SERVERS" >/dev/null 2>&1 && IN_CFG_X=1
         jq -e --arg t "m-$ACTION" '[((.outbounds // []) + (.endpoints // []))[].tag] | index($t)' "$SINGBOX_CONFIG" >/dev/null 2>&1 && IN_CFG_M=1
         jq -e --arg t "x-$ACTION" '[((.outbounds // []) + (.endpoints // []))[].tag] | index($t)' "$SINGBOX_CONFIG" >/dev/null 2>&1 && IN_CFG_X=1
         if [ "$CONN_CHANGED" = "0" ]; then
@@ -776,11 +788,12 @@ case "$REQUEST_METHOD" in
             # a member of the shared group, or a server only for chosen domains (x-<id>):
             # the group builder also rebuilds the per-domain servers (apply_via_rules)
             if [ "$IN_CFG_M" = "1" ] || [ "$IN_CFG_X" = "1" ]; then
-                apply_multi_config && multi_restart_vpn && REAPPLIED="true"
+                # (the same config again — a refused server is still refused — needs no restart)
+                apply_multi_config && { [ "$CFG_CHANGED" = 0 ] || multi_restart_vpn; } && REAPPLIED="true"
             fi
         elif [ "$IN_CFG_X" = "1" ] && [ "$ACTIVE" != "$ACTION" ]; then
             # one-server mode, a server only for chosen domains
-            apply_via_rules && singbox_restart && REAPPLIED="true"
+            apply_via_rules && { [ "$CFG_CHANGED" = 0 ] || singbox_restart; } && REAPPLIED="true"
         elif [ "$ACTIVE" = "$ACTION" ]; then
             # Tag must be "vpn" to match route.final and DNS rules
             if apply_singbox_outbound "$CONFIG_FILE" "vpn"; then

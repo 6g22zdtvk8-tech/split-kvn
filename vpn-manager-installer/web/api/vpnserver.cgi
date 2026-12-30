@@ -662,7 +662,8 @@ add_user() {
     json_success "{\"message\":\"User added\",\"name\":\"$name\",\"uuid\":\"$uuid\"}"
 }
 
-update_singbox_users() {
+update_singbox_users() { singbox_txn _update_singbox_users; }
+_update_singbox_users() {
     if [ ! -f "$SINGBOX_CONFIG" ] || [ ! -f "$VPN_SERVER_CREDS" ]; then
         return
     fi

@@ -516,7 +516,7 @@ list_configs() {
 #             each server in turn; a failure sets a server aside for 1 s only
 #             (it was 3 minutes), so the main server keeps carrying the home
 #   vpn-main  selector: the main server; switched through the Clash API, no restart
-#   vpn-auto  urltest: the fastest of the ticked servers, re-checked every minute
+#   vpn-auto  urltest: the fastest of the ticked servers, re-checked every MULTI_INTERVAL
 #   m-<id>    one outbound per ticked server
 # Strategy "fastest" (B42): no main server — vpn starts with vpn-auto, so traffic always
 # goes through the fastest server by the last check; on a failure the next ones in turn.
@@ -531,6 +531,17 @@ case "$MULTI_LIMIT" in ''|*[!0-9]*) MULTI_LIMIT=64 ;; esac
 # by this many ms (settings.json "multi_tolerance", 50–1000 step 50, set in the panel)
 MULTI_TOLERANCE=$(jq -r '(.multi_tolerance // 150) | if type == "number" then (if . < 50 then 50 elif . > 1000 then 1000 else (. / 50 | floor) * 50 end) else 150 end' "$SETTINGS_FILE" 2>/dev/null)
 case "$MULTI_TOLERANCE" in ''|*[!0-9]*) MULTI_TOLERANCE=150 ;; esac
+# B67: how often sing-box checks the servers of every "fastest" group, minutes
+# (settings.json "multi_interval"). One check costs about 16 KB per server, which adds up
+# on a mobile connection. Anything but the listed values means the default, 1
+MULTI_INTERVAL=$(jq -r '(.multi_interval // 1) as $m | if [1, 2, 5, 10, 15, 30, 60] | index($m) then $m else 1 end' "$SETTINGS_FILE" 2>/dev/null)
+case "$MULTI_INTERVAL" in ''|*[!0-9]*) MULTI_INTERVAL=1 ;; esac
+# A group nobody used for idle_timeout stops checking. sing-box refuses an interval longer
+# than it, and with the two close together a quiet hour would end the checks: 30 minutes as
+# before, twice the interval when that is more
+multi_idle_timeout() {
+    if [ "$MULTI_INTERVAL" -gt 15 ]; then echo "$((MULTI_INTERVAL * 2))m"; else echo 30m; fi
+}
 CLASH_API="http://127.0.0.1:9090"
 
 multi_state() {
@@ -673,12 +684,14 @@ multi_prune_missing() {
     echo "$gone"
 }
 
-# Configs that may take part: every config file as {id, name, protocol, subscription_id}
+# Configs that may take part: every config file as {id, name, protocol, subscription_id} plus
+# what the panel names its kind by (security, transport); no keys, no addresses
 multi_catalog() {
     local files=$(ls "$VPN_CONFIGS_DIR"/*.json 2>/dev/null)
     [ -n "$files" ] || { echo '[]'; return; }
     # shellcheck disable=SC2086
     jq -c -s '[.[] | {id: (.id // ""), name: (.name // .id // ""), protocol: (.protocol // "shadowsocks"),
+                      security: (.security // ""), transport_type: (.transport_type // ""),
                       subscription_id: (.subscription_id // ""), missing_since: (.missing_since // null)} | select(.id != "")]' $files 2>/dev/null || echo '[]'
 }
 
@@ -703,49 +716,78 @@ multi_effective() {
         | {ids: .[:$limit], truncated: ((length - $limit) | if . > 0 then . else 0 end), dedicated: $ded}'
 }
 
+# One server of a group or a set as sing-box takes it: group_server_json <id> <tag>
+# A dead server must fail fast, so the fallback moves on: without connect_timeout a
+# dropped connection waits for the system TCP timeout (15 s+) — tested on the router.
+# 3 s: a live VPN server answers the TCP handshake well within it
+# WireGuard/AmneziaWG: the first connection waits for the handshake (junk
+# packets + handshake, ~5 s on a fresh start) — 3 s would fail it and send the
+# main server to the fallback blacklist for 3 minutes
+# Making one takes the router 0.2–0.3 s, and when sing-box refuses a server the config is
+# built twice (B67): the ready ones are kept in RAM until the end of the rebuild
+group_server_json() {
+    local c="$CFG_DIR/build/$2" out
+    [ -n "$CFG_TXN" ] && [ -s "$c" ] && { cat "$c"; return; }
+    out=$(generate_outbound_json "$VPN_CONFIGS_DIR/$1.json" "$2")
+    [ -n "$out" ] || return 1
+    out=$(printf '%s' "$out" | jq -c 'if .type == "wireguard" then . + {connect_timeout: "10s"} else . + {connect_timeout: "3s"} end' 2>/dev/null)
+    [ -n "$out" ] || return 1
+    [ -n "$CFG_TXN" ] && printf '%s' "$out" > "$c"
+    printf '%s' "$out"
+}
+
 # Build the multi-mode outbounds and write them into the sing-box config.
 # Does not restart sing-box. Keeps multi.json and active-config in step.
-apply_multi_config() {
+apply_multi_config() { singbox_txn _apply_multi_config; }
+_apply_multi_config() {
     local state=$(multi_state)
     local ids=$(multi_effective "$state" | jq -r '.ids[]')
     [ -n "$ids" ] || { log_action "MULTI" "No servers to run"; return 1; }
 
-    local primary=$(printf '%s' "$state" | jq -r '.primary')
-    if ! printf '%s\n' "$ids" | grep -qxF "$primary"; then
-        # The main server is gone: the fastest live server of the group by sing-box's
-        # last check takes over (B28), the first one when none has been measured
-        local old_primary="$primary" px_now
-        px_now=$(curl -s -m 3 "$CLASH_API/proxies" 2>/dev/null)
-        primary=$(printf '%s\n' "$ids" | jq -R . | jq -rs --argjson px "$(printf '%s' "$px_now" | jq -c '.proxies // {}' 2>/dev/null || echo '{}')" '
-            map({id: ., d: (($px["m-" + .].history // []) | if length > 0 then .[-1].delay else 0 end)})
-            | (map(select(.d > 0)) | sort_by(.d) | .[0].id) // .[0].id' 2>/dev/null)
-        [ -n "$primary" ] && [ "$primary" != "null" ] || primary=$(printf '%s\n' "$ids" | head -1)
-        # "fastest" (B42) has no main server to announce
-        if [ -n "$old_primary" ] && [ "$(printf '%s' "$state" | jq -r '.strategy')" != "fastest" ]; then
-            server_notice_add primary "$(jq -c -n --arg o "$old_primary" --arg n "$primary" \
-                --arg nn "$(jq -r '.name // ""' "$VPN_CONFIGS_DIR/$primary.json" 2>/dev/null)" '{old: $o, id: $n, name: $nn}')"
-            log_action "MULTI" "Main server $old_primary is gone, main is now $primary"
-        fi
-    fi
-
-    local items="[" tags="[" id out first=1
+    # Servers sing-box refuses are left out; they stay ticked (B67)
+    local skip=$(singbox_skipped_ids)
+    local items="[" tags="[" run_ids="" id out first=1
     for id in $ids; do
-        out=$(generate_outbound_json "$VPN_CONFIGS_DIR/$id.json" "m-$id")
-        [ -n "$out" ] || continue
-        # A dead server must fail fast, so the fallback moves on: without this a
-        # dropped connection waits for the system TCP timeout (15 s+) — tested on the router.
-        # 3 s: a live VPN server answers the TCP handshake well within it
-        # WireGuard/AmneziaWG: the first connection waits for the handshake (junk
-        # packets + handshake, ~5 s on a fresh start) — 3 s would fail it and send the
-        # main server to the fallback blacklist for 3 minutes
-        out=$(printf '%s' "$out" | jq -c 'if .type == "wireguard" then . + {connect_timeout: "10s"} else . + {connect_timeout: "3s"} end') || continue
+        [ -n "$skip" ] && printf '%s\n' "$skip" | grep -qxF "$id" && continue
+        out=$(group_server_json "$id" "m-$id")
+        [ -n "$out" ] || { singbox_skip_add "$id" "incomplete server data"; continue; }
         [ $first -eq 1 ] || { items="$items,"; tags="$tags,"; }
         items="$items$out"
         tags="$tags\"m-$id\""
+        run_ids="$run_ids$id
+"
         first=0
     done
     items="$items]"; tags="$tags]"
-    [ $first -eq 0 ] || { log_action "MULTI" "Could not build any server"; return 1; }
+    if [ $first -eq 1 ]; then
+        log_action "MULTI" "Could not build any server"
+        # all of them were refused before: the panel gets the reason of the first one
+        [ -n "$skip" ] && CFG_ERR=$(singbox_skipped_json | jq -r --arg i "$(printf '%s\n' "$ids" | head -1)" '.[$i] // empty')
+        return 1
+    fi
+
+    local primary=$(printf '%s' "$state" | jq -r '.primary') run_primary px_now
+    run_primary="$primary"
+    if ! printf '%s' "$run_ids" | grep -qxF "$primary"; then
+        # The main server is gone: the fastest live server of the group by sing-box's
+        # last check takes over (B28), the first one when none has been measured
+        px_now=$(curl -s -m 3 "$CLASH_API/proxies" 2>/dev/null)
+        run_primary=$(printf '%s' "$run_ids" | jq -R . | jq -rs --argjson px "$(printf '%s' "$px_now" | jq -c '.proxies // {}' 2>/dev/null || echo '{}')" '
+            map({id: ., d: (($px["m-" + .].history // []) | if length > 0 then .[-1].delay else 0 end)})
+            | (map(select(.d > 0)) | sort_by(.d) | .[0].id) // .[0].id' 2>/dev/null)
+        [ -n "$run_primary" ] && [ "$run_primary" != "null" ] || run_primary=$(printf '%s' "$run_ids" | head -1)
+        if printf '%s\n' "$ids" | grep -qxF "$primary"; then
+            # Only left out because sing-box refuses it (B67): another one leads for now, the
+            # choice of the owner stays and works again once the server is fine
+            :
+        else
+            # "fastest" (B42) has no main server to announce
+            if [ -n "$primary" ] && [ "$(printf '%s' "$state" | jq -r '.strategy')" != "fastest" ]; then
+                MULTI_AFTER_GONE="$primary"
+            fi
+            primary="$run_primary"
+        fi
+    fi
 
     # Order for the last-resort tail: fastest by the last check first (when sing-box
     # has measured them), unmeasured at the end
@@ -756,12 +798,12 @@ apply_multi_config() {
         | map(. + {k: (if .d > 0 then .d else 999999 end)}) | sort_by(.k) | map(.t)')
 
     local strategy=$(printf '%s' "$state" | jq -r '.strategy')
-    items=$(jq -c -n --argjson items "$items" --argjson tags "$tags" --argjson tail "$tail_tags" --arg main "m-$primary" --argjson tol "$MULTI_TOLERANCE" \
-            --arg strategy "$strategy" '
+    items=$(jq -c -n --argjson items "$items" --argjson tags "$tags" --argjson tail "$tail_tags" --arg main "m-$run_primary" --argjson tol "$MULTI_TOLERANCE" \
+            --arg strategy "$strategy" --arg iv "${MULTI_INTERVAL}m" --arg idle "$(multi_idle_timeout)" '
         $items + [
           {type: "selector", tag: "vpn-main", outbounds: $tags, default: $main},
           {type: "urltest",  tag: "vpn-auto", outbounds: $tags,
-           url: "https://www.gstatic.com/generate_204", interval: "1m", tolerance: $tol, idle_timeout: "30m"},
+           url: "https://www.gstatic.com/generate_204", interval: $iv, tolerance: $tol, idle_timeout: $idle},
           # Every new connection tries the main server first ("fastest": the fastest one);
           # only a connection that fails there goes on to the next — one by one, for that
           # connection alone. A server that failed used to sit out for 3 minutes: with a whole
@@ -775,10 +817,25 @@ apply_multi_config() {
         ]') || return 1
 
     apply_singbox_vpn_items "vpn" "$items" || return 1
-    multi_save "$(printf '%s' "$state" | jq -c --arg p "$primary" '.primary = $p')"
-    set_active_config "$primary"
-    log_action "MULTI" "Applied $(printf '%s\n' "$ids" | wc -l | tr -d ' ') servers, main: $primary"
+    # Written down only when sing-box has accepted the config (multi_after_apply)
+    MULTI_AFTER_PRIMARY="$primary"
+    MULTI_AFTER_RUN="$run_primary"
+    MULTI_AFTER_COUNT=$(printf '%s' "$run_ids" | wc -l | tr -d ' ')
     return 0
+}
+
+# The config with this group is in place: multi.json, active-config and the notices follow
+multi_after_apply() {
+    [ -n "$MULTI_AFTER_RUN" ] || return 0
+    if [ -n "$MULTI_AFTER_GONE" ]; then
+        server_notice_add primary "$(jq -c -n --arg o "$MULTI_AFTER_GONE" --arg n "$MULTI_AFTER_RUN" \
+            --arg nn "$(jq -r '.name // ""' "$VPN_CONFIGS_DIR/$MULTI_AFTER_RUN.json" 2>/dev/null)" '{old: $o, id: $n, name: $nn}')"
+        log_action "MULTI" "Main server $MULTI_AFTER_GONE is gone, main is now $MULTI_AFTER_RUN"
+    fi
+    multi_save "$(multi_state | jq -c --arg p "$MULTI_AFTER_PRIMARY" '.primary = $p')"
+    set_active_config "$MULTI_AFTER_RUN"
+    log_action "MULTI" "Applied $MULTI_AFTER_COUNT servers, main: $MULTI_AFTER_RUN"
+    MULTI_AFTER_RUN=""; MULTI_AFTER_GONE=""
 }
 
 # Switch the main server of a running sing-box without a restart (Clash API),
@@ -787,12 +844,19 @@ multi_set_primary_live() {
     local id="$1"
     curl -s -m 5 -X PUT -H 'Content-Type: application/json' \
         -d "{\"name\":\"m-$id\"}" "$CLASH_API/proxies/vpn-main" >/dev/null 2>&1
+    singbox_txn _multi_default_main "m-$id"
+}
+
+# (a server the group does not run stays out: sing-box refuses such a default)
+_multi_default_main() {
     local tmp=$(mktemp)
-    if jq --arg d "m-$id" '(.outbounds[] | select(.tag == "vpn-main") | .default) = $d' "$SINGBOX_CONFIG" > "$tmp" 2>/dev/null \
+    if jq -e --arg d "$1" 'if [.outbounds[] | select(.tag == "vpn-main") | .outbounds[]] | index($d)
+            then (.outbounds[] | select(.tag == "vpn-main") | .default) = $d else empty end' "$SINGBOX_CONFIG" > "$tmp" 2>/dev/null \
        && [ -s "$tmp" ]; then
         mv "$tmp" "$SINGBOX_CONFIG"; chmod 644 "$SINGBOX_CONFIG"
     else
         rm -f "$tmp"
+        return 1
     fi
 }
 
@@ -878,7 +942,7 @@ multi_follow_members() {
 overrides_servers_of_subscription() {
     local sub="$1" id f out="["
     [ -s "$LIST_OVERRIDES" ] || { echo '[]'; return; }
-    for id in $(jq -r '[(.via // {})[] | strings | select(startswith("g:") | not) | split(",")[]]
+    for id in $(jq -r '[(.via // {})[] | strings | select(startswith("g:") | not) | ltrimstr("p:") | split(",")[]]
                        + [(.groups // {})[][]?] + [(.reserved // [])[]] | map(strings) | unique | .[]' "$LIST_OVERRIDES" 2>/dev/null); do
         f="$VPN_CONFIGS_DIR/$id.json"
         [ -f "$f" ] || continue
@@ -923,7 +987,11 @@ overrides_follow_servers() {
     "$VPN_MANAGER_HOME/scripts/list-overrides.sh" ovlock 2>/dev/null
     jq --argjson m "$map" '
         def ren: if $m[.] then $m[.] else . end;
-        (if .via then .via |= map_values(if startswith("g:") then . else (split(",") | map(ren) | unique | join(",")) end) else . end)
+        # "p:a,b" is an order of priority (B65): the new id takes the place of the old one
+        def renp: (ltrimstr("p:") | split(",") | map(ren) | reduce .[] as $i ([]; if index($i) then . else . + [$i] end))
+                  | if length > 1 then "p:" + join(",") else join(",") end;
+        (if .via then .via |= map_values(if startswith("g:") then . elif startswith("p:") then renp
+                                         else (split(",") | map(ren) | unique | join(",")) end) else . end)
         | (if .groups then .groups |= map_values(map(ren)) else . end)
         | (if .reserved then .reserved |= (map(ren) | unique) else . end)' "$LIST_OVERRIDES" > "$tmp" \
         && [ -s "$tmp" ] && mv "$tmp" "$LIST_OVERRIDES" || rm -f "$tmp"
@@ -935,7 +1003,15 @@ overrides_follow_servers() {
 # After servers came or went (subscription refresh, a deleted config or subscription):
 # rebuild the group only if the set sing-box runs is no longer the ticked set
 multi_resync() {
-    multi_is_on || return 0
+    # A server that sing-box refused has changed or left (B67): try the config again
+    local stale=$(singbox_skipped_stale)
+    if ! multi_is_on; then
+        [ -n "$stale" ] || return 0
+        log_action "SERVER_SKIPPED" "Trying again: $(echo $stale)"
+        apply_via_rules || return 1
+        [ "$CFG_CHANGED" = 1 ] && check_singbox_running && singbox_restart
+        return 0
+    fi
     local want=$(multi_effective | jq -c '.ids | sort')
     # WireGuard/AmneziaWG members live in .endpoints, the rest in .outbounds — missing the
     # endpoints made every subscription refresh "change" the set and restart sing-box (B29)
@@ -960,9 +1036,15 @@ multi_resync() {
         log_action "MULTI" "Group is empty, switched to $rescue"
         want="[\"$rescue\"]"
     fi
-    [ "$want" = "$have" ] && return 0
+    # The skipped ones are missing from sing-box on purpose, that is not a change
+    local skip=$(singbox_skipped_ids | jq -R . | jq -cs .)
+    want=$(printf '%s' "$want" | jq -c --argjson s "${skip:-[]}" '. - $s')
+    [ "$want" = "$have" ] && [ -z "$stale" ] && return 0
     log_action "MULTI" "Server set changed, rebuilding the group"
-    apply_multi_config && multi_restart_vpn
+    apply_multi_config || return 1
+    # the same config again (a changed server is still refused): nothing to restart for
+    [ "$CFG_CHANGED" = 1 ] || return 0
+    multi_restart_vpn
 }
 
 # Live view for the panel: per server status and last delay from the Clash API
@@ -971,11 +1053,28 @@ multi_resync() {
 # {"m-<id>": {ok, delay, error, time}}
 MULTI_CHECKS="/tmp/vpn-manager/multi-check.json"
 
+# Several checks run at once (B65), so read + write goes under a lock: without it two checks
+# that end together read the same file and the second one drops the result of the first.
+# A result of a check that started earlier does not replace a newer one ("check all" that
+# waited for a dead server against a single check pressed later).
+# "_rev" grows with every write: the panel tells by it which of two answers is the newer.
+# It starts from the clock, so it keeps growing after a reboot has cleared the file
 multi_checks_merge() {
     mkdir -p /tmp/vpn-manager
-    local cur='{}'
+    local cur='{}' i=0 lock="$MULTI_CHECKS.lock" tmp="$MULTI_CHECKS.tmp.$$"
+    while ! mkdir "$lock" 2>/dev/null; do
+        i=$((i + 1))
+        # the work under the lock takes milliseconds: 10 s means its owner was killed
+        [ $i -gt 100 ] && { rmdir "$lock" 2>/dev/null; i=0; }
+        usleep 100000 2>/dev/null || sleep 1
+    done
     [ -s "$MULTI_CHECKS" ] && jq -e 'type == "object"' "$MULTI_CHECKS" >/dev/null 2>&1 && cur=$(cat "$MULTI_CHECKS")
-    printf '%s' "$cur" | jq -c --argjson add "$1" '. + $add' > "$MULTI_CHECKS.tmp" 2>/dev/null && mv "$MULTI_CHECKS.tmp" "$MULTI_CHECKS"
+    printf '%s' "$cur" | jq -c --argjson add "$1" --argjson now "$(date +%s)" '
+        reduce ($add | to_entries[]) as $e (.; if ((.[$e.key].time // 0) <= $e.value.time) then .[$e.key] = $e.value else . end)
+        | ._rev = ([(._rev // 0) + 1, $now * 1000] | max)' > "$tmp" 2>/dev/null \
+        && [ -s "$tmp" ] && mv "$tmp" "$MULTI_CHECKS" || rm -f "$tmp"
+    rmdir "$lock" 2>/dev/null
+    return 0
 }
 
 # Check one server of the group now through sing-box itself; records the result
@@ -1014,9 +1113,10 @@ multi_status_json() {
     [ -s "$MULTI_CHECKS" ] && jq -e 'type == "object"' "$MULTI_CHECKS" >/dev/null 2>&1 && checks=$(cat "$MULTI_CHECKS")
     local dserv='{}'
     dserv=$(domain_servers_json); [ -n "$dserv" ] || dserv='{}'
+    local skipped=$(singbox_skipped_json); [ -n "$skipped" ] || skipped='{}'
     multi_catalog | jq -c --argjson st "$state" --argjson eff "$eff" --argjson px "$proxies" --argjson notices "$notices" \
         --argjson limit "$MULTI_LIMIT" --argjson running "$running" --argjson chk "$checks" --argjson now "$(date +%s)" \
-        --argjson dserv "$dserv" --argjson tol "$MULTI_TOLERANCE" '
+        --argjson dserv "$dserv" --argjson tol "$MULTI_TOLERANCE" --argjson iv "$MULTI_INTERVAL" --argjson skipped "$skipped" '
         (map({key: .id, value: .}) | from_entries) as $cat
         | $px.proxies as $p
         | ($p["vpn-main"].now // ("m-" + $st.primary)) as $main
@@ -1032,7 +1132,7 @@ multi_status_json() {
         | (if $fb == "vpn-auto" then $auto elif $fb == "vpn-main" then $main else $fb end) as $carrier
         | def last_delay($t): ($p[$t].history // []) | if length > 0 then .[-1].delay else null end;
           def alive($t): ($p[$t].alive // null);
-        {mode: $st.mode, strategy: $st.strategy, limit: $limit, tolerance: $tol, primary: $st.primary, members: $st.members, notices: $notices,
+        {mode: $st.mode, strategy: $st.strategy, checks_rev: ($chk._rev // 0), limit: $limit, tolerance: $tol, interval: $iv, skipped: $skipped, primary: $st.primary, members: $st.members, notices: $notices,
            last_check: ([$eff.ids[] | ($p["m-" + .].history // []) | .[-1].time? // empty] | max),
            subscriptions: $st.subscriptions, truncated: $eff.truncated, running: $running,
            effective: [$eff.ids[] | . as $id | ("m-" + $id) as $t | last_delay($t) as $d
@@ -1040,15 +1140,17 @@ multi_status_json() {
              # our own last check, if newer than sing-box history says: a failed check
              # leaves sing-box with no history at all ("not checked" before)
              | ($chk[$t] // null) as $c
-             | ($c != null and ($now - ($c.time // 0)) < 900) as $cfresh
+             # (it counts for 15 minutes, or until sing-box has had time for its next check)
+             | ($c != null and ($now - ($c.time // 0)) < ([900, ($iv + 5) * 60] | max)) as $cfresh
              | (if $cfresh and $c.ok == false and ($d == null or $d == 0) then $c.error else null end) as $err
              | (if $d == null and $cfresh and $c.ok == true then $c.delay else $d end) as $d
-             | . + {check_error: $err}
+             | . + {check_error: $err, skipped: ($skipped[$id] // null)}
              + {delay: (if $d == null or $d == 0 then null else $d end),
                 # the fallback leaves the main server for a minute after a failed connection
                 # (sing-box blacklist) and tries it again by itself; while the main server
                 # answers its own check it is not shown as down, only as "moving back"
-                status: (if $err != null or $d == 0 or alive($t) == false then "down"
+                status: (if $skipped[$id] then "skipped"
+                         elif $err != null or $d == 0 or alive($t) == false then "down"
                          elif $t == $main and $main_out then "returning"
                          elif $t == $main and ($fastest | not) then "primary"
                          elif $d == null then "unknown" else "reserve" end),
@@ -1081,6 +1183,17 @@ check_singbox_running() {
 
 get_singbox_pid() {
     pgrep -f "sing-box run" 2>/dev/null | head -1
+}
+
+# B67: the browser fingerprints sing-box knows (tried one by one on 1.14.6-extended-2.7.4).
+# Links carry other names too ("hellochrome_auto" from Xray), and with one of those sing-box
+# does not start at all, so anything it does not know becomes chrome. Empty stays empty
+normalize_fingerprint() {
+    case "$1" in
+        ''|chrome|chrome_psk|chrome_psk_shuffle|chrome_padding_psk_shuffle|chrome_pq|chrome_pq_psk) echo "$1" ;;
+        firefox|edge|safari|360|qq|ios|android|random|randomized) echo "$1" ;;
+        *) echo chrome ;;
+    esac
 }
 
 # Generate outbound JSON for different protocols
@@ -1119,7 +1232,8 @@ generate_outbound_json() {
             local transport_mode=$(json_get_value "$config_data" "transport_mode")
             local security=$(json_get_value "$config_data" "security")
             local sni=$(json_get_value "$config_data" "sni")
-            local fp=$(json_get_value "$config_data" "fingerprint")
+            # here too, not only on import: servers saved earlier have the name as it came
+            local fp=$(normalize_fingerprint "$(json_get_value "$config_data" "fingerprint")")
             local pbk=$(json_get_value "$config_data" "public_key")
             local sid=$(json_get_value "$config_data" "short_id")
             # B51: the panel form used to save the keys as reality_public_key / reality_short_id
@@ -1485,9 +1599,12 @@ ensure_valid_singbox_config() {
 }
 
 # Apply outbound in sing-box config
-apply_singbox_outbound() {
+apply_singbox_outbound() { singbox_txn _apply_singbox_outbound "$@"; }
+_apply_singbox_outbound() {
     local config_file="$1"
     local tag="$2"
+    # whose server the tag is, for the message when sing-box refuses it
+    CFG_VPN_ID=$(basename "$config_file" .json)
     
     if [ ! -f "$config_file" ]; then
         log_action "SINGBOX_CONFIG" "VPN config file not found: $config_file"
@@ -1737,7 +1854,7 @@ parse_vless_url() {
             type) transport="$value" ;;
             security) security="$value" ;;
             sni|serverName) sni="$value" ;;
-            fp|fingerprint) fp="$value" ;;
+            fp|fingerprint) fp=$(normalize_fingerprint "$value") ;;
             pbk) pbk="$value" ;;
             sid) sid="$value" ;;
             flow) flow="$value" ;;
@@ -2342,10 +2459,259 @@ vpn_lan_strip() {
            | .outbounds = [(.outbounds // [])[] | select((.tag // "") | startswith("direct-lan-") | not)]' "$1"
 }
 
-# sing-box's own check of a config file; passes where sing-box is not installed
+# --- B67: a config sing-box refuses never replaces a working one ----------------
+# One server with a broken key is enough for sing-box not to start, and then nobody has the
+# VPN. So every builder of the config (apply_multi_config, apply_singbox_outbound,
+# apply_via_rules, update_vpnclient_rules, the users of the VPN server) works on a copy in
+# RAM through singbox_txn. The copy takes the place of config.json only after sing-box has
+# accepted it; servers it refuses are left out and named in SKIPPED_SERVERS. S99sing-box
+# runs singbox_config_gate before every start, for whatever else writes the file.
+#
+# A check is a full start-up of the engine without the network: 0.6 s and about 60 MB for a
+# moment on a Hero 5G. The accepted file is remembered by its checksum, so the same config
+# is checked once, not at every step on its way.
+CFG_DIR=/tmp/vpn-manager
+CFG_OK_MARK="$CFG_DIR/config.ok"
+CFG_GOOD="$CFG_DIR/config.good.gz"
+CFG_LOCK="$CFG_DIR/config.lock"
+# {"<id>": {reason, hash, engine, time}} — on the drive, so the panel still knows after a
+# reboot; written only when a server joins or leaves it
+SKIPPED_SERVERS="$VPN_MANAGER_HOME/skipped-servers.json"
+# Servers one rebuild may throw out: every one costs a check
+CFG_MAX_BAD=40
+CFG_TXN=""; CFG_ERR=""; CFG_CHANGED=0; CFG_VPN_ID=""
+MULTI_AFTER_RUN=""; MULTI_AFTER_GONE=""
+
+# What the verdict of a check depends on besides the config
+singbox_engine_stamp() {
+    local b=/opt/bin/sing-box
+    echo "$(ls -l "$b" 2>/dev/null | awk '{print $5}')-$(date -r "$b" +%s 2>/dev/null)"
+}
+# (S99sing-box makes the same line itself: keep both the same)
+singbox_config_mark() {
+    echo "$(md5sum < "$1" 2>/dev/null | cut -d' ' -f1) $(singbox_engine_stamp)"
+}
+
+# sing-box's own check of a config file; passes where sing-box is not installed.
+# The reason of a refusal is left in CFG_ERR
 singbox_config_ok() {
+    local f="${1:-$SINGBOX_CONFIG}" mark
     command -v sing-box >/dev/null 2>&1 || return 0
-    sing-box check -c "${1:-$SINGBOX_CONFIG}" >/dev/null 2>&1
+    mark=$(singbox_config_mark "$f")
+    [ "$(cat "$CFG_OK_MARK" 2>/dev/null)" = "$mark" ] && return 0
+    singbox_check_raw "$f" || return 1
+    # a packed copy of the last accepted config, in RAM: what to go back to
+    mkdir -p "$CFG_DIR"
+    gzip -c "$f" > "$CFG_GOOD.new" 2>/dev/null && chmod 600 "$CFG_GOOD.new" && mv "$CFG_GOOD.new" "$CFG_GOOD" || rm -f "$CFG_GOOD.new"
+    echo "$mark" > "$CFG_OK_MARK"
+    return 0
+}
+
+singbox_check_raw() {
+    local out rc
+    out=$(sing-box check -c "$1" 2>&1); rc=$?
+    # killed (no memory left): that says nothing about the config, one more try
+    [ $rc -ge 128 ] && { sleep 2; out=$(sing-box check -c "$1" 2>&1); rc=$?; }
+    [ $rc -eq 0 ] && { CFG_ERR=""; return 0; }
+    # the last line without the colours and "FATAL[0000] "
+    CFG_ERR=$(printf '%s\n' "$out" | tail -n 1 | tr -d '\033\r' | sed 's/\[[0-9;]*m//g; s/^[A-Z]*\[[0-9]*\] *//' | cut -c1-300)
+    [ $rc -ge 128 ] && CFG_ERR="the check was killed, not enough memory"
+    [ -n "$CFG_ERR" ] || CFG_ERR="sing-box check failed ($rc)"
+    return 1
+}
+
+# One builder at a time: each takes a copy of the file and puts the whole of it back.
+# The lock holds the pid of the real process ($$ is the parent's in a background part)
+singbox_txn_lock() {
+    local i=0 p
+    mkdir -p "$CFG_DIR"
+    while ! mkdir "$CFG_LOCK" 2>/dev/null; do
+        p=$(cat "$CFG_LOCK/pid" 2>/dev/null)
+        i=$((i + 1))
+        # its owner is gone; or never got to write the pid (10 s); or hangs (5 minutes)
+        if { [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; } || { [ -z "$p" ] && [ $i -gt 20 ]; } || [ $i -gt 600 ]; then
+            rm -rf "$CFG_LOCK"; i=0
+            continue
+        fi
+        usleep 500000 2>/dev/null || sleep 1
+    done
+    p=$(exec sh -c 'echo $PPID')
+    echo "$p" > "$CFG_LOCK/pid"
+}
+
+# singbox_txn <builder> [args]: run a builder of the config on a copy and put the result in
+# place if sing-box accepts it. Returns 1 with config.json untouched otherwise (the reason is
+# in CFG_ERR). CFG_CHANGED tells whether the file changed. A builder called by another one is
+# simply a part of it.
+singbox_txn() {
+    if [ -n "$CFG_TXN" ]; then "$@"; return $?; fi
+    local _real="$SINGBOX_CONFIG" _work _rc=1
+    CFG_ERR=""; CFG_CHANGED=0; CFG_VPN_ID=""; MULTI_AFTER_RUN=""; MULTI_AFTER_GONE=""
+    singbox_txn_lock
+    _work="$CFG_DIR/config.work.json"
+    rm -f "$_work"
+    if [ -f "$_real" ] && ! cp "$_real" "$_work" 2>/dev/null; then
+        CFG_ERR="no room in /tmp"
+        rm -rf "$CFG_LOCK"
+        return 1
+    fi
+    CFG_TXN=1
+    rm -rf "$CFG_DIR/build"; mkdir -p "$CFG_DIR/build"
+    SINGBOX_CONFIG="$_work"
+    singbox_txn_build "$@" && _rc=0
+    SINGBOX_CONFIG="$_real"
+    CFG_TXN=""
+    if [ $_rc -eq 0 ] && ! cmp -s "$_work" "$_real"; then
+        # next to the real file and then renamed: a power cut leaves the old one or the new one
+        if cat "$_work" > "$_real.new" 2>/dev/null && cmp -s "$_work" "$_real.new"; then
+            chmod 644 "$_real.new"
+            mv "$_real.new" "$_real" && CFG_CHANGED=1
+        else
+            rm -f "$_real.new"; CFG_ERR="no room on the drive"; _rc=1
+        fi
+    fi
+    if [ $_rc -eq 0 ]; then
+        multi_after_apply
+        singbox_skipped_prune
+    else
+        log_error "New sing-box config not used, the previous one stays: ${CFG_ERR:-could not be built}" sing-box
+    fi
+    rm -rf "$_work" "$CFG_DIR/build" "$CFG_LOCK"
+    return $_rc
+}
+
+singbox_txn_build() {
+    local full=0
+    # builders that make every server connection anew from the server files
+    case "$1" in _apply_multi_config|_apply_singbox_outbound) full=1 ;; esac
+    # A skipped server has changed since: the group gets it back with this rebuild
+    [ $full -eq 0 ] && [ -n "$(singbox_skipped_stale)" ] && singbox_build_servers
+    "$@" || return 1
+    singbox_config_ok "$SINGBOX_CONFIG" && return 0
+    # The file may come from an older release, with a server written in a way that is put
+    # right today: all servers from their files, before anybody is blamed
+    if [ $full -eq 0 ]; then
+        singbox_build_servers && "$@" && singbox_config_ok "$SINGBOX_CONFIG" && return 0
+    fi
+    singbox_find_bad || return 1
+    [ $full -eq 0 ] && { singbox_build_servers || return 1; }
+    "$@" && singbox_config_ok "$SINGBOX_CONFIG"
+}
+
+# The server connections of the current mode, from the server files
+singbox_build_servers() {
+    local a
+    if multi_is_on; then _apply_multi_config; return $?; fi
+    a=$(get_active_config)
+    [ -n "$a" ] && [ -f "$VPN_CONFIGS_DIR/$a.json" ] || return 0
+    _apply_singbox_outbound "$VPN_CONFIGS_DIR/$a.json" vpn
+}
+
+# Which servers does sing-box refuse? It names only the first one ("initialize outbound[3]:
+# …"), so: a small config with nothing but the servers, checked again without the named one
+# until it passes. Every bad server goes to the skipped ones with the reason. Returns 1 when
+# no server is to blame, or when the only server of the one-server mode is
+singbox_find_bad() {
+    local t="$CFG_DIR/config.probe.json" n=0 why kind idx tag id
+    why="$CFG_ERR"
+    jq '{log: {level: "error"},
+         dns: {servers: [(.dns.servers // [])[] | select(has("detour") | not)]},
+         endpoints: (.endpoints // []),
+         outbounds: ([(.outbounds // [])[] | select((.tag // "") as $t | .server != null and ($t == "vpn" or ($t | startswith("m-")) or ($t | startswith("x-"))))]
+                     + [{type: "direct", tag: "direct"}]),
+         route: ({final: "direct"} + (if .route.default_domain_resolver then {default_domain_resolver: .route.default_domain_resolver} else {} end))}' \
+        "$SINGBOX_CONFIG" > "$t" 2>/dev/null || { rm -f "$t"; return 1; }
+    while ! singbox_check_raw "$t"; do
+        # "outbound[3]" from the start-up, "outbounds[3].server_port" from the reading
+        kind=$(printf '%s' "$CFG_ERR" | sed -n 's/.*\(outbound\|endpoint\)s\{0,1\}\[\([0-9][0-9]*\)\].*/\1s/p')
+        idx=$(printf '%s' "$CFG_ERR" | sed -n 's/.*\(outbound\|endpoint\)s\{0,1\}\[\([0-9][0-9]*\)\].*/\2/p')
+        [ -n "$kind" ] && [ -n "$idx" ] || { rm -f "$t"; return 1; }
+        tag=$(jq -r --arg k "$kind" --argjson i "$idx" '.[$k][$i].tag // empty' "$t" 2>/dev/null)
+        case "$tag" in
+            m-*) id="${tag#m-}" ;;
+            x-*) id="${tag#x-}" ;;
+            vpn) id="${CFG_VPN_ID:-$(get_active_config)}" ;;
+            *) rm -f "$t"; return 1 ;;
+        esac
+        why=$(printf '%s' "$CFG_ERR" | sed 's/^.*\(outbound\|endpoint\)s\{0,1\}\[[0-9]*\][:.] *//')
+        singbox_skip_add "$id" "$why"
+        n=$((n + 1))
+        if [ "$tag" = vpn ] || [ $n -ge $CFG_MAX_BAD ]; then CFG_ERR="$why"; rm -f "$t"; return 1; fi
+        jq --arg k "$kind" --argjson i "$idx" 'del(.[$k][$i])' "$t" > "$t.new" 2>/dev/null && [ -s "$t.new" ] && mv "$t.new" "$t" \
+            || { rm -f "$t" "$t.new"; return 1; }
+    done
+    rm -f "$t"
+    CFG_ERR="$why"
+    [ $n -gt 0 ]
+}
+
+# The error for the panel after a refused config: "errors.serverRejected|<reason>", or the
+# given key when the reason is not known. No quotes or backslashes: json_error does not escape
+singbox_reject_error() {
+    [ -n "$CFG_ERR" ] || { echo "$1"; return; }
+    echo "errors.serverRejected|$(printf '%s' "$CFG_ERR" | tr -d '"\\' | tr '\n\t' '  ')"
+}
+
+# A skipped server is tried again when what sing-box gets from it changes, or sing-box itself
+singbox_skip_hash() {
+    generate_outbound_json "$VPN_CONFIGS_DIR/$1.json" h 2>/dev/null | md5sum | cut -d' ' -f1
+}
+
+singbox_skip_add() {
+    local cur='{}' tmp="$SKIPPED_SERVERS.tmp"
+    CFG_ERR="$2"
+    [ -s "$SKIPPED_SERVERS" ] && jq -e 'type == "object"' "$SKIPPED_SERVERS" >/dev/null 2>&1 && cur=$(cat "$SKIPPED_SERVERS")
+    printf '%s' "$cur" | jq -c --arg i "$1" --arg r "$2" --arg h "$(singbox_skip_hash "$1")" --arg e "$(singbox_engine_stamp)" --argjson t "$(date +%s)" \
+        '.[$i] = {reason: $r, hash: $h, engine: $e, time: $t}' > "$tmp" 2>/dev/null && [ -s "$tmp" ] && mv "$tmp" "$SKIPPED_SERVERS" || rm -f "$tmp"
+    log_action "SERVER_SKIPPED" "sing-box does not accept server $1 ($(jq -r '.name // ""' "$VPN_CONFIGS_DIR/$1.json" 2>/dev/null)): $2"
+}
+
+# Ids of the skipped servers, one per line: "valid" — nothing about them has changed,
+# "stale" — changed or deleted. Costs nothing while the list is empty
+singbox_skipped_list() {
+    [ -s "$SKIPPED_SERVERS" ] || return 0
+    local eng=$(singbox_engine_stamp) id h e st
+    jq -r 'to_entries[] | .key + " " + .value.hash + " " + .value.engine' "$SKIPPED_SERVERS" 2>/dev/null | while read -r id h e; do
+        st=stale
+        [ -f "$VPN_CONFIGS_DIR/$id.json" ] && [ "$e" = "$eng" ] && [ "$h" = "$(singbox_skip_hash "$id")" ] && st=valid
+        [ "$st" = "$1" ] && echo "$id"
+    done
+    return 0
+}
+singbox_skipped_ids() { singbox_skipped_list valid; }
+singbox_skipped_stale() { singbox_skipped_list stale; }
+
+# {"<id>": "<reason>"} for the panel
+singbox_skipped_json() {
+    [ -s "$SKIPPED_SERVERS" ] || { echo '{}'; return; }
+    singbox_skipped_ids | jq -R . | jq -cs --slurpfile s "$SKIPPED_SERVERS" 'map({key: ., value: $s[0][.].reason}) | from_entries' 2>/dev/null || echo '{}'
+}
+
+# After a config was accepted: the ones that changed or left are off the list
+singbox_skipped_prune() {
+    local gone tmp="$SKIPPED_SERVERS.tmp"
+    gone=$(singbox_skipped_stale)
+    [ -n "$gone" ] || return 0
+    jq -c --arg g "$gone" '($g | split("\n")) as $g | with_entries(select(.key as $k | $g | index($k) | not))' "$SKIPPED_SERVERS" > "$tmp" 2>/dev/null \
+        && [ -s "$tmp" ] && mv "$tmp" "$SKIPPED_SERVERS" || rm -f "$tmp"
+    [ "$(cat "$SKIPPED_SERVERS" 2>/dev/null)" = "{}" ] && rm -f "$SKIPPED_SERVERS"
+    return 0
+}
+
+# Before sing-box is started on config.json (S99sing-box). 0 — accepted, as it is or after
+# leaving out bad servers; 1 — refused, the last accepted config is back in its place;
+# 2 — refused and there is nothing to go back to. Never starts or stops anything itself
+singbox_config_gate() {
+    local prev="$CFG_DIR/config.back.json" why
+    singbox_config_ok && return 0
+    why="$CFG_ERR"
+    singbox_txn true && return 0
+    log_error "sing-box does not accept config.json: ${CFG_ERR:-$why}" sing-box
+    [ -s "$CFG_GOOD" ] && gzip -dc "$CFG_GOOD" > "$prev" 2>/dev/null && [ -s "$prev" ] && singbox_check_raw "$prev" || { rm -f "$prev"; return 2; }
+    cat "$prev" > "$SINGBOX_CONFIG.new" && chmod 644 "$SINGBOX_CONFIG.new" && mv "$SINGBOX_CONFIG.new" "$SINGBOX_CONFIG"
+    rm -f "$prev"
+    log_error "The last accepted sing-box config is put back" sing-box
+    return 1
 }
 
 # Port lighttpd serves the panel on
@@ -2721,6 +3087,10 @@ update_dnsmasq_domains() {
 #            group's); via-gN = selector [vg-gN, vpn], the same check moves it to the
 #            shared group only while none of its servers answers. Its servers leave the
 #            shared group (multi_effective), so it never switches to them
+#   vp-gN    several servers by priority (B65), via "p:<id1>,<id2>,…" in the owner's order:
+#            selector [#1, #2, …] in the place of vg-gN, multi-health.sh keeps it on the
+#            first server that answers. The prefix keeps it apart from "<id1>,<id2>" (the
+#            fastest, ids sorted); two orders of the same servers are two sets
 # Rules "entry → via-<id>" come right after the sniff rules, for every inbound that sends
 # list traffic to the VPN: home devices (tun-in, so it gets a sniff too), the VPN server
 # and the device policies except Direct. Rebuilt from scratch on every call, removed
@@ -2736,7 +3106,7 @@ domain_servers_json() {
         | [(.via // {}) | to_entries[] | select(.value | type == "string" and . != "")
            | select(.key | ltrimstr("*.") | ltrimstr("*") | . as $k | $off | index($k) | not)
            | .key as $e
-           | (if (.value | startswith("g:")) then ($g[.value | ltrimstr("g:")] // []) else (.value | split(",")) end)[]
+           | (if (.value | startswith("g:")) then ($g[.value | ltrimstr("g:")] // []) else (.value | ltrimstr("p:") | split(",")) end)[]
            | {id: ., e: $e}]
         | group_by(.id) | map({key: .[0].id, value: (map(.e) | unique)}) | from_entries' "$LIST_OVERRIDES" 2>/dev/null || echo '{}'
 }
@@ -2754,17 +3124,20 @@ dedicated_ids() {
         "$LIST_OVERRIDES" 2>/dev/null || echo '[]'
 }
 
-apply_via_rules() {
+apply_via_rules() { singbox_txn _apply_via_rules; }
+_apply_via_rules() {
     [ -f "$SINGBOX_CONFIG" ] || return 1
     local ov='{}'
     [ -s "$LIST_OVERRIDES" ] && ov=$(jq -c '([(.off // [])[] | strings | ltrimstr("*.") | ltrimstr("*")]) as $off
                                             | ((.via // {}) | with_entries(select((.value | type) == "string" and .value != ""
                                                        and (.key | ltrimstr("*.") | ltrimstr("*") | . as $k | $off | index($k) | not)))) as $via
                                             # "id1,id2,…": the fastest of these servers — an unnamed group "~id1,id2"
-                                            | ([$via[] | select(contains(",") and (startswith("g:") | not))] | unique) as $sets
-                                            | {via: ($via | map_values(if contains(",") and (startswith("g:") | not) then "g:~" + . else . end)),
+                                            # "p:id1,id2,…": these servers by priority (B65) — "~p:id1,id2"
+                                            | def isset: startswith("p:") or (contains(",") and (startswith("g:") | not));
+                                              ([$via[] | select(isset)] | unique) as $sets
+                                            | {via: ($via | map_values(if isset then "g:~" + . else . end)),
                                                groups: (((.groups // {}) | with_entries(select((.value | type) == "array")))
-                                                        + (reduce $sets[] as $x ({}; . + {("~" + $x): ($x | split(","))}))),
+                                                        + (reduce $sets[] as $x ({}; . + {("~" + $x): ($x | ltrimstr("p:") | split(","))}))),
                                                off: [(.off // [])[] | strings],
                                                reserved: [(.reserved // [])[] | strings],
                                                mode: ((.mode // {}) | with_entries(select(.value == "strict" or .value == "equal"))),
@@ -2788,21 +3161,24 @@ apply_via_rules() {
         jq -e '[((.outbounds // []) + (.endpoints // []))[].tag] | index("vpn")' "$SINGBOX_CONFIG" >/dev/null 2>&1 || single=""
     fi
     # servers "only for chosen domains" are always built: their connection is kept ready
-    # and the panel can check them
+    # and the panel can check them. One that sing-box refuses is left out as if its file were
+    # gone: the set goes on with the others, and a strict one with none left stays closed (B67)
+    local skip=$(singbox_skipped_ids)
     for id in $(printf '%s' "$ov" | jq -r --argjson gm "$gmap" '([(.via // {})[] | select(startswith("g:") | not)]
                 + [(.groups // {}) | to_entries[] | select(.key as $k | $gm | has($k)) | .value[]]
                 + (.reserved // [])) | unique | .[]'); do
         printf '%s' "$have" | jq -e --arg i "$id" 'index($i)' >/dev/null 2>&1 && continue
         [ "$id" = "$single" ] && continue
         [ -f "$VPN_CONFIGS_DIR/$id.json" ] || continue
-        out=$(generate_outbound_json "$VPN_CONFIGS_DIR/$id.json" "x-$id")
-        [ -n "$out" ] || continue
-        out=$(printf '%s' "$out" | jq -c 'if .type == "wireguard" then . + {connect_timeout: "10s"} else . + {connect_timeout: "3s"} end') || continue
+        [ -n "$skip" ] && printf '%s\n' "$skip" | grep -qxF "$id" && continue
+        out=$(group_server_json "$id" "x-$id")
+        [ -n "$out" ] || { singbox_skip_add "$id" "incomplete server data"; continue; }
         items=$(printf '%s' "$items" | jq -c --argjson o "$out" '. + [$o]')
     done
     local tmp="/tmp/singbox_via.$$.json"
-    jq --argjson ov "$ov" --argjson gm "$gmap" --argjson items "$items" --argjson have "$have" --arg single "$single" --argjson tol "$MULTI_TOLERANCE" '
-        def isvia: (.tag // "") | (startswith("x-") or startswith("via-") or startswith("vg-") or startswith("vge-"));
+    jq --argjson ov "$ov" --argjson gm "$gmap" --argjson items "$items" --argjson have "$have" --arg single "$single" --argjson tol "$MULTI_TOLERANCE" \
+       --arg iv "${MULTI_INTERVAL}m" --arg idle "$(multi_idle_timeout)" '
+        def isvia: (.tag // "") | (startswith("x-") or startswith("via-") or startswith("vg-") or startswith("vge-") or startswith("vp-"));
         # the router jq has no regex: a subnet is digits, dots and a slash, or has a colon
         def isnet: contains(":") or (explode | all(. == 46 or . == 47 or (. >= 48 and . <= 57)));
         def bare: ltrimstr("*.") | ltrimstr("*");
@@ -2814,22 +3190,29 @@ apply_via_rules() {
         | (.route.final // "vpn") as $group
         # dedicated groups: their built members (a group left with none is dropped)
         | ([($ov.groups // {}) | to_entries[] | select(.key as $k | $gm | has($k))
-            | {name: .key, tag: $gm[.key], members: [.value[] | select(. as $m | $tagof | has($m))]} | select(.members | length > 0)]) as $groups
+            | {name: .key, tag: $gm[.key], members: [.value[] | select(. as $m | $tagof | has($m))],
+               prio: (.key | startswith("~p:"))} | select(.members | length > 0)]) as $groups
         # the outbound an entry goes to: via-<id> (one server) or via-<g> (dedicated group);
         # an entry switched off is not in the lists, so it has no way of its own either
-        # the main server for an entry with its own connection (column «Главный сервер»):
+        # the shared server for an entry with its own connection (column «Общий сервер»):
         #   fallback (default) — via-<t>   selector [own, vpn], multi-health.sh moves it to vpn
         #                                  while own does not answer
         #   strict             — via-s-<t> selector [own]: only the chosen servers, never vpn (B45)
         #   equal              — via-e-<t> selector [vge-<t>]: urltest of the chosen servers and
         #                                  vpn together, the fastest wins (B46)
         | ([$groups[].tag]) as $gtags
+        | ([$groups[] | select(.prio) | .tag]) as $ptags
         | ([($ov.via // {}) | to_entries[] | select(.key | bare | . as $k | $off | index($k) | not)
             | (($ov.mode // {})[.key | bare] // ($ov.mode // {})[.key] // "fallback") as $m
             | (if $m == "strict" then "via-s-" elif $m == "equal" then "via-e-" else "via-" end) as $pre
-            | (if (.value | startswith("g:")) then (.value | ltrimstr("g:")) as $n | ([$groups[] | select(.name == $n) | .tag] | first) as $t
-                  | (if $t then {entry: (.key | bare), out: ($pre + $t)} else empty end)
-               elif (.value as $v | $tagof | has($v)) then {entry: (.key | bare), out: ($pre + .value)}
+            | (if (.value | startswith("g:")) then (.value | ltrimstr("g:")) as $n | ([$groups[] | select(.name == $n) | .tag] | first)
+               elif (.value as $v | $tagof | has($v)) then .value
+               else null end) as $t
+            | (if $t then {entry: (.key | bare), out: ($pre + $t)}
+               # none of the chosen servers exists any more. "Never the shared server" keeps its
+               # word: the entry stays closed (owner, 30.12), whatever the choice was — one server,
+               # the fastest of several, by priority, a named group. Otherwise it goes automatically
+               elif $m == "strict" then {entry: (.key | bare), out: "via-s-none"}
                else empty end)]
            | group_by(.out) | map({out: .[0].out, list: (map(.entry) | unique)})) as $per
         | ([$per[].out]) as $outs
@@ -2837,25 +3220,31 @@ apply_via_rules() {
         | (reduce $groups[] as $g ({}; . + {($g.tag): ($g.name | if startswith("~") then ltrimstr("~") else "g:" + . end)})) as $gkey
         | def tolof($t): (($ov.tolerance // {})[$gkey[$t] // $t] // $tol);
           def tpart: if startswith("via-s-") then ltrimstr("via-s-") elif startswith("via-e-") then ltrimstr("via-e-") else ltrimstr("via-") end;
-          def own($t): if ($gtags | index($t)) then "vg-" + $t else $tagof[$t] end;
-          ([$outs[] | select(startswith("via-e-") | not) | tpart | select(. as $t | $gtags | index($t))] | unique) as $vgused
+          def own($t): if ($ptags | index($t)) then "vp-" + $t elif ($gtags | index($t)) then "vg-" + $t else $tagof[$t] end;
+          ([$outs[] | select(startswith("via-e-") | not) | tpart | select(. as $t | ($gtags - $ptags) | index($t))] | unique) as $vgused
         | ([(.inbounds // [])[].tag] | map(select(. == "tun-in" or startswith("ss-server-") or (startswith("policy-") and . != "policy-direct-in")))) as $ins
         | .endpoints = ([(.endpoints // [])[] | select(isvia | not)] + [$items[] | select(.type == "wireguard")])
         | (if (.endpoints | length) == 0 then del(.endpoints) else . end)
         | .outbounds = ([(.outbounds // [])[] | select(isvia | not)]
                         + [$items[] | select(.type != "wireguard")]
-                        # a dedicated group: the fastest of its servers, re-checked every minute
+                        # a dedicated group: the fastest of its servers
                         + [$groups[] | select(.tag as $t | $vgused | index($t)) | {type: "urltest", tag: ("vg-" + .tag), outbounds: [.members[] | $tagof[.]],
-                            url: "https://www.gstatic.com/generate_204", interval: "1m", tolerance: tolof(.tag), idle_timeout: "30m"}]
+                            url: "https://www.gstatic.com/generate_204", interval: $iv, tolerance: tolof(.tag), idle_timeout: $idle}]
+                        # by priority: the order of the owner, #1 first. In "equal" mode it is
+                        # one runner of the race: the server whose turn it is
+                        + [$groups[] | select(.prio) | {type: "selector", tag: ("vp-" + .tag), outbounds: [.members[] | $tagof[.]], default: $tagof[.members[0]]}]
+                        # nothing listens there: connections are refused at once
+                        + (if ($outs | index("via-s-none")) then [{type: "socks", tag: "x-none", server: "127.0.0.1", server_port: 9}] else [] end)
                         # "equal": the chosen servers and the main way in one race
                         + [$outs[] | select(startswith("via-e-")) | tpart as $t
                            | {type: "urltest", tag: ("vge-" + $t),
-                              outbounds: ((if ($gtags | index($t)) then [$groups[] | select(.tag == $t) | .members[] | $tagof[.]] else [$tagof[$t]] end) + [$group] | unique),
-                              url: "https://www.gstatic.com/generate_204", interval: "1m", tolerance: tolof($t), idle_timeout: "30m"}]
+                              outbounds: ((if ($ptags | index($t)) then ["vp-" + $t] elif ($gtags | index($t)) then [$groups[] | select(.tag == $t) | .members[] | $tagof[.]] else [$tagof[$t]] end) + [$group] | unique),
+                              url: "https://www.gstatic.com/generate_204", interval: $iv, tolerance: tolof($t), idle_timeout: $idle}]
                         # the entry way. fallback: own first, multi-health.sh switches it to the
                         # shared group while own does not answer; strict: own only; equal: the race
                         + [$outs[] | tpart as $t
-                           | if startswith("via-s-") then {type: "selector", tag: ., outbounds: [own($t)], default: own($t)}
+                           | if . == "via-s-none" then {type: "selector", tag: ., outbounds: ["x-none"], default: "x-none"}
+                             elif startswith("via-s-") then {type: "selector", tag: ., outbounds: [own($t)], default: own($t)}
                              elif startswith("via-e-") then {type: "selector", tag: ., outbounds: ["vge-" + $t], default: ("vge-" + $t)}
                              else {type: "selector", tag: ., outbounds: (if own($t) == $group then [$group] else [own($t), $group] end), default: own($t)} end])
         | .route.rules = (
@@ -2891,7 +3280,8 @@ apply_via_rules() {
     return 1
 }
 
-update_vpnclient_rules() {
+update_vpnclient_rules() { singbox_txn _update_vpnclient_rules "$@"; }
+_update_vpnclient_rules() {
     if [ ! -f "$SINGBOX_CONFIG" ]; then
         log_action "VPNCLIENT_RULES" "sing-box config not found, skipping"
         return 1
@@ -2990,9 +3380,17 @@ singbox_log_level() {
 # Put a log level into the sing-box config; restarts sing-box if it runs and the
 # level actually changed.
 singbox_set_log_level() {
-    local level="$1" tmp="/tmp/singbox_config_loglevel.json"
+    local level="$1"
     [ -f "$SINGBOX_CONFIG" ] || return 1
     [ "$(jq -r '.log.level // empty' "$SINGBOX_CONFIG" 2>/dev/null)" = "$level" ] && return 0
+    singbox_txn _singbox_put_log_level "$level" || return 1
+    log_action "SINGBOX_LOG_LEVEL" "sing-box log level: $level"
+    check_singbox_running && singbox_restart
+    return 0
+}
+
+_singbox_put_log_level() {
+    local level="$1" tmp="/tmp/singbox_config_loglevel.json"
     if jq --arg l "$level" '.log = ((.log // {}) + {level: $l, timestamp: true})' "$SINGBOX_CONFIG" > "$tmp" 2>/dev/null \
         && [ -s "$tmp" ] && jq empty "$tmp" 2>/dev/null; then
         mv "$tmp" "$SINGBOX_CONFIG"
@@ -3001,9 +3399,6 @@ singbox_set_log_level() {
         rm -f "$tmp"
         return 1
     fi
-    log_action "SINGBOX_LOG_LEVEL" "sing-box log level: $level"
-    check_singbox_running && singbox_restart
-    return 0
 }
 
 singbox_restart() {

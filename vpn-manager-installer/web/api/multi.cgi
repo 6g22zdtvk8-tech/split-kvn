@@ -7,6 +7,8 @@
 #   POST /api/multi.cgi/check      re-check every server now
 #   POST /api/multi.cgi/check-one  {"id":"id"} re-check one server now
 #   POST /api/multi.cgi/strategy   {"strategy":"primary"|"fastest"} (B42; restarts sing-box)
+#   POST /api/multi.cgi/tolerance  {"ms": 50–1000}       (restarts sing-box)
+#   POST /api/multi.cgi/interval   {"minutes": 1|2|5|10|15|30|60} how often servers are checked (B67)
 #   POST /api/multi.cgi/notices    clear the notices about vanished servers (B28)
 
 export PATH="/opt/bin:/opt/sbin:/bin:/sbin:/usr/bin:/usr/sbin"
@@ -54,7 +56,7 @@ case "$REQUEST_METHOD" in
                         multi_save "$(printf '%s' "$STATE" | jq -c '.mode = "multi"')" || { json_error "Cannot save" 500; exit 0; }
                         if ! apply_multi_config; then
                             multi_save "$STATE"
-                            json_error "multi.errors.apply" 500; exit 0
+                            json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0
                         fi
                         multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                         log_action "MULTI" "Mode: several connections"
@@ -65,7 +67,8 @@ case "$REQUEST_METHOD" in
                         ACTIVE=$(printf '%s' "$STATE" | jq -r '.primary // empty')
                         [ -n "$ACTIVE" ] && [ -f "$VPN_CONFIGS_DIR/$ACTIVE.json" ] || ACTIVE=$(get_active_config)
                         if [ -n "$ACTIVE" ] && [ -f "$VPN_CONFIGS_DIR/$ACTIVE.json" ]; then
-                            apply_shadowsocks_config "$VPN_CONFIGS_DIR/$ACTIVE.json" || { json_error "multi.errors.apply" 500; exit 0; }
+                            apply_shadowsocks_config "$VPN_CONFIGS_DIR/$ACTIVE.json" \
+                                || { multi_save "$STATE"; json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0; }
                             set_active_config "$ACTIVE"
                             multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                         fi
@@ -109,7 +112,7 @@ case "$REQUEST_METHOD" in
                 [ "$(printf '%s' "$NEW" | jq '.members | unique | length')" -le "$MULTI_LIMIT" ] || { json_error "multi.errors.limit" 400; exit 0; }
                 multi_save "$NEW" || { json_error "Cannot save" 500; exit 0; }
                 if [ "$(printf '%s' "$NEW" | jq -r '.mode')" = "multi" ]; then
-                    apply_multi_config || { multi_save "$STATE"; json_error "multi.errors.apply" 500; exit 0; }
+                    apply_multi_config || { multi_save "$STATE"; json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0; }
                     multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                 fi
                 respond_state
@@ -119,6 +122,8 @@ case "$REQUEST_METHOD" in
                 ID=$(printf '%s' "$BODY" | jq -r '.id // empty')
                 multi_effective "$STATE" | jq -e --arg id "$ID" '.ids | index($id)' >/dev/null 2>&1 \
                     || { json_error "multi.errors.notFound" 400; exit 0; }
+                # sing-box runs without it (B67): it cannot lead
+                singbox_skipped_ids | grep -qxF "$ID" && { json_error "multi.errors.skipped" 400; exit 0; }
                 multi_save "$(printf '%s' "$STATE" | jq -c --arg id "$ID" '.primary = $id')" || { json_error "Cannot save" 500; exit 0; }
                 set_active_config "$ID"
                 multi_is_on && multi_set_primary_live "$ID"
@@ -143,6 +148,29 @@ case "$REQUEST_METHOD" in
                 respond_state
                 ;;
 
+            interval)
+                # {"minutes": N} — how often sing-box checks the servers (B67): the shared group
+                # and the domains' sets. Rarer checks save mobile traffic. A sing-box restart
+                N=$(printf '%s' "$BODY" | jq -r '.minutes // empty | if type == "number" then tostring else empty end')
+                case "$N" in 1|2|5|10|15|30|60) ;; *) json_error "Invalid value" 400; exit 0 ;; esac
+                tmp="$SETTINGS_FILE.tmp.$$"
+                # cat, not mv: keeps the file's owner and mode (settings.json is private)
+                jq --argjson n "$N" '.multi_interval = $n' "$SETTINGS_FILE" > "$tmp" && [ -s "$tmp" ] && cat "$tmp" > "$SETTINGS_FILE" \
+                    || { rm -f "$tmp"; json_error "Cannot save" 500; exit 0; }
+                rm -f "$tmp"
+                MULTI_INTERVAL=$N
+                log_action "MULTI" "Servers are checked every $N min"
+                (
+                    if multi_is_on; then
+                        apply_multi_config && [ "$CFG_CHANGED" = 1 ] && multi_restart_vpn
+                    else
+                        # one server: only the domains' sets have a check
+                        apply_via_rules && [ "$CFG_CHANGED" = 1 ] && check_singbox_running && singbox_restart
+                    fi
+                ) </dev/null >/dev/null 2>&1 &
+                respond_state
+                ;;
+
             limit)
                 # {"limit": N} — how many servers the group may run (8–128); not shown in the
                 # panel, the counter's hidden menu sets it
@@ -163,13 +191,13 @@ case "$REQUEST_METHOD" in
 
             strategy)
                 # B42: "primary" — the main server leads; "fastest" — the fastest server
-                # by sing-box's check every minute leads (needs a restart, 2–3 s)
+                # by sing-box's own check leads (needs a restart, 2–3 s)
                 STRATEGY=$(printf '%s' "$BODY" | jq -r '.strategy // empty')
                 case "$STRATEGY" in primary|fastest) ;; *) json_error "Unknown strategy" 400; exit 0 ;; esac
                 if [ "$(printf '%s' "$STATE" | jq -r '.strategy')" != "$STRATEGY" ]; then
                     multi_save "$(printf '%s' "$STATE" | jq -c --arg s "$STRATEGY" '.strategy = $s')" || { json_error "Cannot save" 500; exit 0; }
                     if multi_is_on; then
-                        apply_multi_config || { multi_save "$STATE"; json_error "multi.errors.apply" 500; exit 0; }
+                        apply_multi_config || { multi_save "$STATE"; json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0; }
                         multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                     fi
                     log_action "MULTI" "Strategy: $STRATEGY"

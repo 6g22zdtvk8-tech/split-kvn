@@ -29,6 +29,7 @@ DESC="Sing-box proxy"
 RESTART_DELAY=5
 VPN_MANAGER_HOME="/opt/etc/vpn-manager"
 SYSLOG_ROTATE_SCRIPT="/opt/bin/syslog-rotate.sh"
+COMMON_SH="/opt/share/www/vpn-manager/api/common.sh"
 CRONTAB_FILE="/opt/var/spool/cron/crontabs/root"
 
 # Logging via syslog
@@ -84,6 +85,28 @@ sync_vpnserver_users() {
         rm -f "$tmp"
         log_boot "VPN server user sync skipped: jq produced no output"
     fi
+}
+
+# B67: sing-box is never started on a config it refuses. The panel's code does the work:
+# checks the file, leaves out the servers that spoil it, or puts the last good config back.
+# The checksum of an accepted file is remembered in RAM (the same line is made by
+# singbox_config_mark in common.sh), so usually this costs nothing.
+# 0 — config.json can be used, 1 — it was refused, the last good one is in its place,
+# 2 — refused and nothing to go back to
+config_gate() {
+    local mark rc
+    [ -x "$SINGBOX_BIN" ] || return 0
+    mark="$(md5sum < "$SINGBOX_CONFIG" 2>/dev/null | cut -d' ' -f1) $(ls -l "$SINGBOX_BIN" 2>/dev/null | awk '{print $5}')-$(date -r "$SINGBOX_BIN" +%s 2>/dev/null)"
+    [ "$(cat /tmp/vpn-manager/config.ok 2>/dev/null)" = "$mark" ] && return 0
+    if [ -f "$COMMON_SH" ]; then
+        ( cd "$(dirname "$COMMON_SH")" && . "$COMMON_SH" && singbox_config_gate ) </dev/null >/dev/null 2>&1
+        rc=$?
+    else
+        "$SINGBOX_BIN" check -c "$SINGBOX_CONFIG" >/dev/null 2>&1 && return 0
+        rc=2
+    fi
+    [ $rc -eq 0 ] || log_boot "config.json refused by sing-box ($rc): $("$SINGBOX_BIN" check -c "$SINGBOX_CONFIG" 2>&1 | tail -1)"
+    return $rc
 }
 
 # Ensure cron jobs exist
@@ -209,6 +232,10 @@ start() {
             # traffic is dropped instead of leaking out via WAN.
             ip route replace blackhole default metric 4000 table 100 2>/dev/null
             ip -6 route replace blackhole default metric 4000 table 100 2>/dev/null
+
+            # At boot, and after a crash with a config changed meanwhile. A refused one is
+            # still tried when there is nothing better
+            config_gate
 
             log_boot "Starting sing-box..."
             # Room for open connections: the default 4096 file descriptors ran out on
@@ -361,6 +388,13 @@ case "$1" in
         stop
         ;;
     restart)
+        # Checked while the old sing-box still runs: a refused config must not stop it (B67)
+        sync_vpnserver_users
+        if ! config_gate && [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            log_boot "Restart refused, the running sing-box keeps working"
+            echo "$DESC: the new config is not valid, the running one is left alone"
+            exit 1
+        fi
         stop
         sleep 1
         start

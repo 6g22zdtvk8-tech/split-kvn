@@ -942,8 +942,8 @@ case "$REQUEST_METHOD" in
                         if [ -n "$parsed" ] && [ "$parsed" != "null" ]; then
                             error=$(echo "$parsed" | jq -r '.error // empty' 2>/dev/null)
                             if [ -z "$error" ]; then
-                                # For preview keep only basic fields
-                                preview=$(echo "$parsed" | jq -c '{protocol, name, server, server_port}')
+                                # For preview keep only basic fields and the kind of the server
+                                preview=$(echo "$parsed" | jq -c '{protocol, name, server, server_port, security, transport_type}')
                                 current=$(cat "$TMP_SERVERS")
                                 echo "$current" | jq -c ". + [$preview]" > "$TMP_SERVERS"
                             fi

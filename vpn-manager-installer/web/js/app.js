@@ -124,23 +124,43 @@
             'lt.viaGroupFastest': 'Automatic (fastest)',
             'lt.viaGroupSingle': 'Automatic (current server)',
             'lt.viaPick': '— choose —',
-            'lt.colMode': 'Main server',
+            'lt.colMode': 'Shared server',
             'lt.mode_fallback': 'fallback',
             'lt.mode_strict': 'never',
             'lt.mode_equal': 'equal',
             'lt.modeNeedVia': 'Only for entries with their own connection',
-            'lt.modeHint': 'What the main server (or the fastest, by the mode) does for this entry: fallback — only while the chosen servers are down; never — only the chosen servers; equal — races with them, the fastest wins',
-            'lt.modeHelpHtml': '<b>Main server</b> — the common way out (the main server, or the fastest one in «Fastest» mode) for an entry that has its own connection.<br><br><b>fallback</b> (default) — the entry goes through the chosen servers; while none of them answers — through the main one, then back.<br><br><b>never</b> — only the chosen servers. All of them down — the site does not open. For a fixed address: banks, accounts tied to a country.<br><br><b>equal</b> — the main server races with the chosen ones, the fastest wins. Most speed, the address may change.',
+            'lt.modeHint': 'What the shared server (the way of everything else: the main server or the fastest one) does for this entry: fallback — only while the chosen servers are down; never — only the chosen servers; equal — races with them, the fastest wins',
+            'lt.modeHelpHtml': '<b>Shared server</b> — the way out everything else uses: the main server, or the fastest one in «Fastest» mode. This column says what it does for an entry that has its own connection.<br><br><b>fallback</b> (default) — the entry goes through the chosen servers; while none of them answers — through the shared one, then back.<br><br><b>never</b> — only the chosen servers. All of them down — the site does not open. For a fixed address: banks, accounts tied to a country.<br><br><b>equal</b> — the shared server races with the chosen ones, the fastest wins. Most speed, the address may change. Servers set by priority race as one: the one whose turn it is.',
             'lt.tolLabel': 'Switch to another server of this set when it is faster by',
             'lt.tolCommon': 'as everywhere ({ms} ms)',
-            'lt.viaMulti': 'Several servers (the fastest of them)…',
+            'lt.viaMulti': 'Several servers (fastest or by priority)…',
+            'lt.viaPrio': 'By priority: {list}',
+            'lt.viaGoneClosed': 'servers removed — closed',
+            'lt.wayFastest': 'Fastest',
+            'lt.wayPrio': 'By priority',
+            'lt.wayFastestHint': 'The entry goes through the fastest of the ticked servers.',
+            'lt.wayPrioHint': 'The entry goes through the first server in the order. It stops answering — through the next one, within a minute or two; it answers again — back in about three minutes.',
+            'lt.multiPicked': 'Chosen: {n}',
+            'lt.multiSearch': 'Search by name',
+            'lt.flagTitle': 'Country, by the flag in the name',
+            'lt.flagAll': 'All countries',
+            'lt.flagNone': 'No flag',
+            'lt.flagEU': 'European Union',
+            'lt.moveUp': 'Higher',
+            'lt.moveDown': 'Lower',
+            'lt.aiSection': 'Artificial intelligence',
+            'lt.restSection': 'Other groups',
+            'lt.ai.claude': 'Anthropic Claude',
+            'lt.ai.openai': 'OpenAI / ChatGPT',
+            'lt.ai.nano': 'NanoBanana',
+            'lt.ai.other': 'Other AI',
+            'server.noTls': 'no TLS',
             'lt.viaAuto': 'Automatic servers',
             'lt.viaUnticked': 'Not ticked on the servers tab',
             'lt.viaReserved': 'Only for chosen domains',
             'lt.viaFastestOf': 'Fastest of {n}: {list}',
             'lt.viaSomeGone': '({n} gone from the subscription)',
             'lt.multiTitle': 'Several servers',
-            'lt.multiDesc': 'The entry goes through the fastest of the ticked servers; while none of them answers — automatically.',
             'lt.multiNeed': 'Tick at least one server',
             'lt.multiFor': 'Applies to {n} entr(y/ies)',
             'role.auto': 'automatic ⇄',
@@ -420,13 +440,25 @@
             'multi.tolAfter': 'ms',
             'multi.tolSet': 'Switch threshold: {ms} ms. sing-box restarts — the internet blinks for a couple of seconds',
             'multi.strategyPrimaryHint': 'Traffic goes through the main server; the others step in when it fails.',
-            'multi.strategyFastestHint': 'Traffic goes through the fastest server: the router measures all of them every minute and switches only when another one is clearly faster.',
+            'multi.ivBefore': 'Check the servers',
+            'multi.every1': 'every minute',
+            'multi.everyN': 'every {n} minutes',
+            'multi.every60': 'every hour',
+            'multi.ivHint': 'Rarer checks save mobile traffic (one check is about 16 KB per server), but which server is the fastest is then known less often.',
+            'multi.ivSet': 'Servers are checked {every}. sing-box restarts — the internet blinks for a couple of seconds',
+            'multi.skipped': 'skipped: {reason}',
+            'multi.skippedShort': 'Skipped',
+            'multi.skippedTitle': 'sing-box does not accept this server, so the VPN works without it. It comes back by itself once its settings are fixed.',
+            'multi.appliedSkipped': 'Applied. Servers left out because sing-box does not accept them: {n}',
+            'multi.errors.skipped': 'sing-box does not accept this server, it cannot be the main one',
+            'multi.strategyFastestHint': 'Traffic goes through the fastest server: the router measures all of them {every} and switches only when another one is clearly faster.',
             'multi.strategySet': 'Mode changed',
             'multi.statusDown': 'Not responding',
             'multi.statusReturning': 'Moving traffic back…',
             'multi.errTimeout': 'No answer (timeout)',
             'multi.errFailed': 'Check failed',
             'multi.checkOne': 'Check this server now',
+            'multi.queued': 'In the queue',
             'multi.statusUnknown': 'Not checked',
             'multi.carrying': 'Traffic',
             'multi.carryingTitle': 'Traffic goes through this server now',
@@ -1277,6 +1309,7 @@
             'errors.emptyListServersKept': 'New list is empty. Current servers kept.',
             'errors.noSupportedServers': 'No servers with supported protocols found',
             'errors.singboxStartFailed': 'sing-box failed to start',
+            'errors.serverRejected': 'Nothing changed, the VPN works as before: sing-box does not accept this server ({reason})',
             'errors.singboxNotInstalled': 'sing-box is not installed',
             'errors.vpnServerNotConfigured': 'VPN server is not configured',
             'errors.usernameRequired': 'Username is required',
@@ -1462,23 +1495,43 @@
             'lt.viaGroupFastest': 'Автоматически (самый быстрый)',
             'lt.viaGroupSingle': 'Автоматически (текущий сервер)',
             'lt.viaPick': '— выбрать —',
-            'lt.colMode': 'Главный сервер',
+            'lt.colMode': 'Общий сервер',
             'lt.mode_fallback': 'запасной',
             'lt.mode_strict': 'не использовать',
             'lt.mode_equal': 'наравне',
             'lt.modeNeedVia': 'Только для записей со своим подключением',
-            'lt.modeHint': 'Что делает главный сервер (или самый быстрый — по режиму) для этой записи: запасной — только пока выбранные серверы лежат; не использовать — только выбранные; наравне — соревнуется с ними, побеждает самый быстрый',
-            'lt.modeHelpHtml': '<b>Главный сервер</b> — общий выход (главный сервер или самый быстрый в режиме «Самый быстрый») для записи, у которой выбрано своё подключение.<br><br><b>запасной</b> (по умолчанию) — запись идёт через выбранные серверы; пока ни один не отвечает — через главный, потом обратно.<br><br><b>не использовать</b> — только выбранные серверы. Все лежат — сайт не открывается. Для постоянного адреса: банки, аккаунты, привязанные к стране.<br><br><b>наравне</b> — главный соревнуется с выбранными, побеждает самый быстрый. Максимум скорости, адрес может меняться.',
+            'lt.modeHint': 'Что делает общий сервер (через него идёт всё остальное: главный сервер или самый быстрый) для этой записи: запасной — только пока выбранные серверы лежат; не использовать — только выбранные; наравне — соревнуется с ними, побеждает самый быстрый',
+            'lt.modeHelpHtml': '<b>Общий сервер</b> — тот, через который идёт всё остальное: главный сервер или самый быстрый в режиме «Самый быстрый». Здесь — что он делает для записи, у которой выбрано своё подключение.<br><br><b>запасной</b> (по умолчанию) — запись идёт через выбранные серверы; пока ни один не отвечает — через общий, потом обратно.<br><br><b>не использовать</b> — только выбранные серверы. Все лежат — сайт не открывается. Для постоянного адреса: банки, аккаунты, привязанные к стране.<br><br><b>наравне</b> — общий соревнуется с выбранными, побеждает самый быстрый. Максимум скорости, адрес может меняться. Серверы, заданные по порядку, соревнуются как один: тот, чья сейчас очередь.',
             'lt.tolLabel': 'Переключаться на другой сервер этого набора, если он быстрее на',
             'lt.tolCommon': 'как везде ({ms} мс)',
-            'lt.viaMulti': 'Несколько серверов (самый быстрый из них)…',
+            'lt.viaMulti': 'Несколько серверов (самый быстрый или по порядку)…',
+            'lt.viaPrio': 'По порядку: {list}',
+            'lt.viaGoneClosed': 'серверы удалены — закрыто',
+            'lt.wayFastest': 'Самый быстрый',
+            'lt.wayPrio': 'По порядку',
+            'lt.wayFastestHint': 'Запись идёт через самый быстрый из отмеченных серверов.',
+            'lt.wayPrioHint': 'Запись идёт через первый сервер по порядку. Перестал отвечать — через следующий, в течение минуты-двух. Снова отвечает — обратно, примерно через три минуты.',
+            'lt.multiPicked': 'Выбрано: {n}',
+            'lt.multiSearch': 'Поиск по названию',
+            'lt.flagTitle': 'Страна — по флажку в названии',
+            'lt.flagAll': 'Все страны',
+            'lt.flagNone': 'Без флага',
+            'lt.flagEU': 'Европейский союз',
+            'lt.moveUp': 'Выше',
+            'lt.moveDown': 'Ниже',
+            'lt.aiSection': 'Искусственный интеллект',
+            'lt.restSection': 'Остальные группы',
+            'lt.ai.claude': 'Anthropic Claude',
+            'lt.ai.openai': 'OpenAI / ChatGPT',
+            'lt.ai.nano': 'NanoBanana',
+            'lt.ai.other': 'Другие ИИ',
+            'server.noTls': 'без TLS',
             'lt.viaAuto': 'Автоматические серверы',
             'lt.viaUnticked': 'Не отмечены на вкладке серверов',
             'lt.viaReserved': 'Только для выбранных доменов',
             'lt.viaFastestOf': 'Самый быстрый из {n}: {list}',
             'lt.viaSomeGone': '({n} пропал из подписки)',
             'lt.multiTitle': 'Несколько серверов',
-            'lt.multiDesc': 'Запись идёт через самый быстрый из отмеченных серверов; пока ни один не отвечает — автоматически.',
             'lt.multiNeed': 'Отметьте хотя бы один сервер',
             'lt.multiFor': 'Применится к записям: {n}',
             'role.auto': 'автоматически ⇄',
@@ -1758,13 +1811,25 @@
             'multi.tolAfter': 'мс',
             'multi.tolSet': 'Порог переключения: {ms} мс. sing-box перезапускается — интернет моргнёт на пару секунд',
             'multi.strategyPrimaryHint': 'Трафик идёт через главный сервер, остальные подхватывают, если он упал.',
-            'multi.strategyFastestHint': 'Трафик идёт через самый быстрый сервер: роутер меряет все раз в минуту и переключается, только если другой заметно быстрее.',
+            'multi.ivBefore': 'Проверять серверы',
+            'multi.every1': 'раз в минуту',
+            'multi.everyN': 'раз в {n} мин',
+            'multi.every60': 'раз в час',
+            'multi.ivHint': 'Редкая проверка экономит мобильный трафик (одна проверка — около 16 КБ на сервер), но самый быстрый сервер тогда уточняется реже.',
+            'multi.ivSet': 'Серверы проверяются {every}. sing-box перезапускается — интернет моргнёт на пару секунд',
+            'multi.skipped': 'пропущен: {reason}',
+            'multi.skippedShort': 'Пропущен',
+            'multi.skippedTitle': 'sing-box не принимает этот сервер, поэтому VPN работает без него. Он вернётся сам, когда его настройки исправят.',
+            'multi.appliedSkipped': 'Применено. Пропущено серверов, которые sing-box не принимает: {n}',
+            'multi.errors.skipped': 'sing-box не принимает этот сервер, главным он быть не может',
+            'multi.strategyFastestHint': 'Трафик идёт через самый быстрый сервер: роутер меряет все {every} и переключается, только если другой заметно быстрее.',
             'multi.strategySet': 'Режим изменён',
             'multi.statusDown': 'Не отвечает',
             'multi.statusReturning': 'Возвращаем трафик…',
             'multi.errTimeout': 'Нет ответа (таймаут)',
             'multi.errFailed': 'Проверка не прошла',
             'multi.checkOne': 'Проверить этот сервер сейчас',
+            'multi.queued': 'В очереди',
             'multi.statusUnknown': 'Не проверен',
             'multi.carrying': 'Трафик',
             'multi.carryingTitle': 'Сейчас трафик идёт через этот сервер',
@@ -2473,6 +2538,7 @@
             'errors.emptyListServersKept': 'Новый список пуст. Текущие серверы сохранены.',
             'errors.noSupportedServers': 'Не найдено серверов с поддерживаемыми протоколами',
             'errors.singboxStartFailed': 'sing-box не запустился',
+            'errors.serverRejected': 'Ничего не изменилось, VPN работает как раньше: sing-box не принимает этот сервер ({reason})',
             'errors.singboxNotInstalled': 'sing-box не установлен',
             'errors.vpnServerNotConfigured': 'VPN-сервер не настроен',
             'errors.usernameRequired': 'Имя пользователя обязательно',
@@ -2672,6 +2738,12 @@
      * @returns {string} - Translated string or key if not found
      */
     function t(key, params = {}) {
+        // B67: "errors.serverRejected|<what sing-box said>" from the router
+        if (typeof key === 'string' && key.startsWith('errors.serverRejected|')) {
+            const reason = key.slice(key.indexOf('|') + 1);
+            // a function: "$&" in the text of sing-box must stay as it is
+            return t('errors.serverRejected').replace('{reason}', () => reason);
+        }
         const lang = TRANSLATIONS[currentLanguage] || TRANSLATIONS[CONFIG.DEFAULT_LANGUAGE];
         let str = lang[key] || TRANSLATIONS[CONFIG.DEFAULT_LANGUAGE][key] || key;
         
@@ -3653,13 +3725,28 @@
         });
     }
     
+    // What kind of server it is: protocol · security · transport — "VLESS · Reality",
+    // "VLESS · TLS · WS", "VLESS · no TLS", "Hysteria2". The one place that names it, for every
+    // list of servers. Plain TCP is the default and is not written.
+    function serverKind(s) {
+        const parts = [PROTOCOLS[s.protocol]?.name || s.protocol || ''];
+        const sec = String(s.security ?? '').toLowerCase();
+        if (sec === 'reality') parts.push('Reality');
+        else if (sec === 'tls') parts.push('TLS');
+        // only VLESS: the field empty or "none" means an open connection there; in VMess the
+        // same field is the cipher, the other protocols are encrypted by themselves
+        else if (s.protocol === 'vless' && (sec === '' || sec === 'none')) parts.push(t('server.noTls'));
+        const tr = String(s.transport_type || '').toLowerCase();
+        if (tr && tr !== 'tcp' && tr !== 'none' && tr !== 'raw') {
+            parts.push({ ws: 'WS', grpc: 'gRPC', xhttp: 'XHTTP', splithttp: 'XHTTP', http: 'HTTP', h2: 'HTTP/2', httpupgrade: 'HTTPUpgrade', quic: 'QUIC' }[tr] || tr);
+        }
+        return parts.filter(Boolean).join(' · ');
+    }
+
     function renderConfigItem(config, isFromSubscription) {
             const isActive = String(config.id) === String(state.activeConfig);
             const isRunning = isActive && state.vpnRunning;
-        let protocolLabel = PROTOCOLS[config.protocol]?.name || config.protocol || 'ss';
-        if (config.transport_type && config.transport_type !== 'none' && config.transport_type !== '') {
-            protocolLabel += '+' + config.transport_type;
-        }
+        const protocolLabel = serverKind(config) || 'ss';
             
             return `
             <div class="config-item ${(multiOn() ? multiIsSelected(config) : isActive) ? 'active' : ''} ${isFromSubscription ? 'from-subscription' : ''}" data-id="${config.id}">
@@ -3675,6 +3762,7 @@
                         <span class="config-protocol">${escapeHtml(protocolLabel)}</span>
                         ${escapeHtml(config.server)}:${escapeHtml(config.server_port)}
                         ${multiOn() ? renderMultiRowTags(config) : ''}
+                        ${multiSkippedTag(config.id)}
                     </div>
                     </div>
                     <div class="config-actions">
@@ -4191,8 +4279,10 @@
                 showToast(t(response.error) || t('errors.vpnActivation'), 'error');
             }
         } catch (error) {
-            const errorMsg = error.message || t('errors.unknown');
-            showToast(`${t('errors.vpnStart')}: ${errorMsg}`, 'error');
+            const errorMsg = t(error.message || 'errors.unknown');
+            showToast(`${t('errors.vpnStart')}: ${errorMsg}`, 'error', 8000);
+            // the row says why, and the mode is the one from before
+            loadMultiState();
         } finally {
             vpnActionInProgress = false;
             hideConfigLoader();
@@ -4254,8 +4344,15 @@
         applying: false,
         switching: null,    // mode being switched to
         checking: false,
+        checks: new Map(),  // single checks: server id → 'queued' | 'running' (B65)
+        checksRev: 0,       // revision of the check results on screen, and when it came
+        checksRevAt: 0,
+        gen: 0,             // grows with every change sent to the router (apply, mode…)
         pollTimer: null
     };
+    // single checks at the same time: a browser keeps about 6 connections to one address,
+    // the rest are left for the panel itself; every check is also a process on the router
+    const MULTI_CHECK_PARALLEL = 4;
     
     function multiOn() {
         return multiState.available && multiState.mode === 'multi';
@@ -4482,12 +4579,26 @@
     
     // --- API ----------------------------------------------------------------
     
+    // Several checks answer in any order, each with the whole state. An answer put together
+    // before the one on screen (a lower revision) is dropped: the newer one already has its
+    // result. Older than a minute the revision is not trusted (the router's clock was set back)
+    function multiIsStale(data) {
+        const rev = data.checks_rev || 0;
+        if (rev < multiState.checksRev && Date.now() - multiState.checksRevAt < 60000) return true;
+        multiState.checksRev = rev;
+        multiState.checksRevAt = Date.now();
+        return false;
+    }
+
     function multiApplyState(data) {
         if (!data) return;
         multiState.available = true;
         multiState.mode = data.mode === 'multi' ? 'multi' : 'single';
         multiState.limit = parseInt(data.limit, 10) || 64;
         multiState.tolerance = parseInt(data.tolerance, 10) || 150;
+        multiState.interval = parseInt(data.interval, 10) || 1;
+        // B67: servers sing-box does not accept, {id: reason}
+        multiState.skipped = data.skipped && typeof data.skipped === 'object' ? data.skipped : {};
         multiState.primary = data.primary ? String(data.primary) : '';
         multiState.strategy = data.strategy === 'fastest' ? 'fastest' : 'primary';
         multiState.members = Array.isArray(data.members) ? data.members.map(String) : [];
@@ -4533,10 +4644,15 @@
         try {
             const r = await api('/listtable.cgi?set=world');
             const via = r.data?.via || {};
+            const alive = new Set((r.data?.servers || []).map(s => s.id));
             const byNew = {};
             d.forEach(v => {
                 const cur = via[v] || '';
-                const next = cur.startsWith('g:') ? '' : cur.split(',').filter(x => x && x !== id).join(',');
+                // a server deleted earlier may still be named there: the router refuses the
+                // whole choice if it is sent back
+                const left = ltViaIds(cur).filter(x => x !== id && alive.has(x));
+                // an order of priority (B65) stays one while there is something to order
+                const next = (ltIsPrio(cur) && left.length > 1 ? 'p:' : '') + left.join(',');
                 (byNew[next] = byNew[next] || []).push(v);
             });
             for (const [server, values] of Object.entries(byNew)) {
@@ -4579,8 +4695,10 @@
 
     async function loadMultiState() {
         try {
+            const gen = multiState.gen;
             const res = await api('/multi.cgi');
-            if (res && res.success) multiApplyState(res.data);
+            // asked before a change was sent, answered after: the old picture, not shown
+            if (res && res.success && gen === multiState.gen && !multiIsStale(res.data)) multiApplyState(res.data);
         } catch (e) {
             // No backend (older install) → the mode switch stays hidden, single mode as before
             if (multiState.available && multiOn()) {
@@ -4590,9 +4708,19 @@
     }
     
     async function multiPost(path, body) {
-        const res = await api('/multi.cgi' + path, { method: 'POST', body: JSON.stringify(body || {}) });
-        if (!res || !res.success) throw new Error((res && res.error) || 'errors.unknown');
-        return res.data;
+        const isCheck = path === '/check' || path === '/check-one';
+        if (!isCheck) multiState.gen++;
+        const gen = multiState.gen;
+        try {
+            const res = await api('/multi.cgi' + path, { method: 'POST', body: JSON.stringify(body || {}) });
+            if (!res || !res.success) throw new Error((res && res.error) || 'errors.unknown');
+            // a check answer that crossed a change of the selection, or is older than the
+            // state on screen, has nothing to show (null)
+            if (isCheck && (gen !== multiState.gen || multiIsStale(res.data))) return null;
+            return res.data;
+        } finally {
+            if (!isCheck) multiState.gen++;
+        }
     }
     
     function multiErrorText(e) {
@@ -4647,7 +4775,9 @@
             multiState.draft = null;
             multiState.applying = false;
             multiApplyState(data);
-            showToast(t('multi.applied'), 'success');
+            const left = multiState.effective.filter(e => e.skipped).length;
+            if (left) showToast(t('multi.appliedSkipped', { n: left }), 'warning', 8000);
+            else showToast(t('multi.applied'), 'success');
         } catch (e) {
             showToast(multiErrorText(e), 'error');
         } finally {
@@ -4728,17 +4858,62 @@
         }
     }
 
-    async function multiCheckOne(id) {
-        if (multiState.checking || multiState.checkingId) return;
-        multiState.checkingId = String(id);
-        renderMultiUI();
+    // B67: how often sing-box checks the servers, minutes
+    const MULTI_INTERVALS = [1, 2, 5, 10, 15, 30, 60];
+    const multiEvery = n => t(n === 1 ? 'multi.every1' : n === 60 ? 'multi.every60' : 'multi.everyN', { n });
+
+    async function multiSetInterval(minutes) {
+        if (!MULTI_INTERVALS.includes(minutes) || minutes === multiState.interval || multiState.settingInterval) return;
+        multiState.settingInterval = true;
         try {
-            multiApplyState(await multiPost('/check-one', { id: String(id) }));
+            multiApplyState(await multiPost('/interval', { minutes }));
+            showToast(t('multi.ivSet', { every: multiEvery(minutes) }), 'success', 5000);
+            setTimeout(loadMultiState, 8000);
         } catch (e) {
             showToast(multiErrorText(e), 'error');
         } finally {
-            multiState.checkingId = null;
+            multiState.settingInterval = false;
             renderMultiUI();
+        }
+    }
+
+    // "skipped: <reason>" on the row of a server sing-box does not accept (B67). The reason is
+    // text from the router: put in after the translation, escaped with it
+    function multiSkippedTag(id) {
+        const reason = (multiState.skipped || {})[String(id)];
+        if (!reason) return '';
+        const text = t('multi.skipped').replace('{reason}', () => reason);
+        return `<span class="multi-skipped" title="${escapeHtml(t('multi.skippedTitle'))}">${escapeHtml(text)}</span>`;
+    }
+
+    // "check all" goes over the servers of the group; the ones chosen only for domains are
+    // not in it and can still be checked one by one
+    const multiCheckedByAll = id => multiState.checking && !!multiEffectiveById(id);
+
+    // One server now. Several can be started one after another: MULTI_CHECK_PARALLEL run at
+    // once, the rest wait in the queue; each row shows its own state (B65)
+    function multiCheckOne(id) {
+        id = String(id);
+        if (multiState.checks.has(id) || multiCheckedByAll(id)) return;
+        multiState.checks.set(id, 'queued');
+        multiCheckPump();
+    }
+
+    function multiCheckPump() {
+        const busy = [...multiState.checks.values()].filter(s => s === 'running').length;
+        [...multiState.checks].filter(([, s]) => s === 'queued').slice(0, Math.max(0, MULTI_CHECK_PARALLEL - busy))
+            .forEach(([id]) => { multiState.checks.set(id, 'running'); multiCheckRun(id); });
+        renderMultiUI();
+    }
+
+    async function multiCheckRun(id) {
+        try {
+            multiApplyState(await multiPost('/check-one', { id }));
+        } catch (e) {
+            showToast(multiErrorText(e), 'error');
+        } finally {
+            multiState.checks.delete(id);
+            multiCheckPump();
         }
     }
 
@@ -4810,8 +4985,10 @@
         const pendingRemove = row.pending === 'remove';
         const live = !pendingAdd && multiState.running;
         
+        const skipped = !!(multiState.skipped || {})[id];
         let health = 'unknown';
-        if (live && status === 'down') health = 'down';
+        if (skipped) health = 'down';
+        else if (live && status === 'down') health = 'down';
         else if (live && status === 'returning') health = 'returning';
         else if (live && row.delay != null) health = 'ok';
         
@@ -4823,13 +5000,14 @@
         else badge = `<span class="multi-badge reserve">${t('multi.statusReserve')}</span>`;
         
         let delay = pendingAdd ? '' : '—';
-        if (row.check_error) delay = t(row.check_error === 'timeout' ? 'multi.errTimeout' : 'multi.errFailed');
+        if (skipped) delay = t('multi.skippedShort');
+        else if (row.check_error) delay = t(row.check_error === 'timeout' ? 'multi.errTimeout' : 'multi.errFailed');
         else if (health === 'down') delay = t('multi.statusDown');
         else if (health === 'returning') delay = t('multi.statusReturning');
         else if (live && row.delay != null) delay = `${row.delay} ${t('multi.ms')}`;
         else if (live && status === 'unknown') delay = t('multi.statusUnknown');
         
-        const protocol = PROTOCOLS[row.protocol]?.name || row.protocol || '';
+        const protocol = serverKind(row);
         const sub = row.subscription_id
             ? (state.subscriptions || []).find(s => String(s.id) === String(row.subscription_id))
             : null;
@@ -4847,9 +5025,12 @@
         
         // Check just this server now (sing-box forgets a server whose check failed,
         // so "not checked" could hide "does not answer")
-        const checking = multiState.checkingId === id;
-        const checkBtn = pendingAdd ? '' : `<button class="btn btn-sm btn-icon multi-check-one" data-multi-check="${escapeHtml(id)}"
-                title="${escapeHtml(t('multi.checkOne'))}" ${checking || multiState.checking ? 'disabled' : ''}>
+        const check = multiState.checks.get(id);
+        const checking = check === 'running';
+        if (check) delay = t(checking ? 'multi.checking' : 'multi.queued');
+        // (nothing to check: sing-box runs without a skipped server)
+        const checkBtn = pendingAdd || skipped ? '' : `<button class="btn btn-sm btn-icon multi-check-one" data-multi-check="${escapeHtml(id)}"
+                title="${escapeHtml(t('multi.checkOne'))}" ${check || multiCheckedByAll(id) ? 'disabled' : ''}>
                 ${checking ? '<span class="btn-spinner"></span>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>'}
             </button>`;
 
@@ -4874,6 +5055,7 @@
                 <span class="multi-dot ${health}"></span>
                 <div class="multi-row-main">
                     <div class="multi-row-name">${escapeHtml(row.name || id)}</div>
+                    ${multiSkippedTag(id)}
                     <div class="multi-row-sub">
                         ${protocol ? `<span class="config-protocol">${escapeHtml(protocol)}</span>` : ''}${sub ? escapeHtml(sub.name) : ''}
                         ${(() => { const d = (multiState.domainServers || {})[id] || [];
@@ -4954,7 +5136,7 @@
             draftIds.forEach(id => {
                 if (appliedIds.includes(id) || multiEffectiveById(id)) return;
                 const c = state.configs.find(x => String(x.id) === id);
-                if (c) rows.push({ id, name: c.name, protocol: c.protocol, subscription_id: c.subscription_id || '', status: 'unknown', delay: null, carrying: false, pending: 'add' });
+                if (c) rows.push({ id, name: c.name, protocol: c.protocol, security: c.security, transport_type: c.transport_type, subscription_id: c.subscription_id || '', status: 'unknown', delay: null, carrying: false, pending: 'add' });
             });
         }
         
@@ -4977,7 +5159,7 @@
             const dserv = multiState.domainServers || {};
             const reservedRows = state.configs.filter(c => (isReserved(c.id) || dserv[String(c.id)]) && !multiEffectiveById(c.id))
                 .map(c => { const rc = (multiState.reservedChecks || {})[String(c.id)] || {};
-                    return { id: c.id, name: c.name, protocol: c.protocol, subscription_id: c.subscription_id || '', status: rc.check_error ? 'down' : 'unknown',
+                    return { id: c.id, name: c.name, protocol: c.protocol, security: c.security, transport_type: c.transport_type, subscription_id: c.subscription_id || '', status: rc.check_error ? 'down' : 'unknown',
                              delay: rc.delay ?? null, check_error: rc.check_error || null, carrying: false, reserved: isReserved(c.id),
                              domainOnly: !isReserved(c.id) }; });
             list.innerHTML = (ordered.length
@@ -5031,7 +5213,21 @@
                 b.disabled = multiState.applying || !!multiState.settingStrategy;
             });
             const hint = $('#multi-strategy-hint');
-            if (hint) hint.textContent = t(multiState.strategy === 'fastest' ? 'multi.strategyFastestHint' : 'multi.strategyPrimaryHint');
+            if (hint) hint.textContent = t(multiState.strategy === 'fastest' ? 'multi.strategyFastestHint' : 'multi.strategyPrimaryHint', { every: multiEvery(multiState.interval || 1) });
+            const isel = $('#multi-interval-select');
+            if (isel) {
+                // the labels are words: written again after a change of the language
+                if (isel.dataset.lang !== currentLanguage) {
+                    isel.dataset.lang = currentLanguage;
+                    isel.innerHTML = MULTI_INTERVALS.map(n => `<option value="${n}">${escapeHtml(multiEvery(n))}</option>`).join('');
+                }
+                if (!isel.dataset.bound) {
+                    isel.dataset.bound = '1';
+                    isel.addEventListener('change', () => multiSetInterval(parseInt(isel.value, 10)));
+                }
+                if (document.activeElement !== isel) isel.value = String(multiState.interval || 1);
+                isel.disabled = multiState.applying || !!multiState.settingInterval;
+            }
             const tsel = $('#multi-tolerance-select');
             if (tsel) {
                 if (!tsel.options.length) {
@@ -5706,10 +5902,7 @@
             // Render server list
             let html = '';
             data.servers.slice(0, 10).forEach(server => {
-                let proto = server.protocol || '';
-                if (server.transport_type && server.transport_type !== 'none' && server.transport_type !== '') {
-                    proto += '+' + server.transport_type;
-                }
+                const proto = serverKind(server);
                 html += `<div class="subscription-server-item">
                     <span class="server-protocol">${escapeHtml(proto)}</span>
                     <span class="server-name">${escapeHtml(server.name || server.server)}</span>
@@ -6258,27 +6451,35 @@
     const ltViaAllowed = () => state.listSet !== 'russia';
     // a server with the subscription it came from: "Латвия · LokiVPN"
     const ltServerLabel = s => s.sub ? `${s.name} · ${s.sub}` : s.name;
+    // "p:id1,id2" — the same servers by priority, the order is the choice itself (B65)
+    const ltIsPrio = via => !!via && via.startsWith('p:');
+    const ltViaIds = via => !via || via.startsWith('g:') ? [] : (ltIsPrio(via) ? via.slice(2) : via).split(',').filter(Boolean);
     function ltServerName(id) {
         if (id && id.startsWith('g:')) return '◆ ' + id.slice(2);
-        if (id && id.includes(',')) {
+        if (id && (id.includes(',') || ltIsPrio(id))) {
             // a server the subscription dropped is just left out; the rest still carry the entry
-            const ids = id.split(','), known = ids.map(x => lt.servers.find(y => y.id === x)).filter(Boolean);
+            const ids = ltViaIds(id), known = ids.map(x => lt.servers.find(y => y.id === x)).filter(Boolean);
             const gone = ids.length - known.length;
-            return t('lt.viaFastestOf', { n: known.length, list: known.map(s => s.name).join(', ') }) + (gone ? ' ' + t('lt.viaSomeGone', { n: gone }) : '');
+            const text = ltIsPrio(id) ? t('lt.viaPrio', { list: known.map((s, i) => `${i + 1}. ${s.name}`).join(', ') })
+                : t('lt.viaFastestOf', { n: known.length, list: known.map(s => s.name).join(', ') });
+            return text + (gone ? ' ' + t('lt.viaSomeGone', { n: gone }) : '');
         }
         const s = lt.servers.find(x => x.id === id);
         return s ? ltServerLabel(s) : id;
     }
     // known: at least one of the chosen servers still exists (the rest are skipped by the router)
-    const ltViaKnown = id => !id || (id.startsWith('g:') ? Object.prototype.hasOwnProperty.call(lt.groups, id.slice(2))
-        : id.split(',').some(i => lt.servers.some(x => x.id === i)));
+    const ltViaKnown = id => !id || (id.startsWith('g:') ? (Object.prototype.hasOwnProperty.call(lt.groups, id.slice(2)) && lt.groups[id.slice(2)]) || [] : ltViaIds(id))
+        .some(i => lt.servers.some(x => x.id === i));
+    // what a choice with no server left does: automatic; with "never the shared server" it
+    // stays closed (the router refuses the connections instead of leaking them)
+    const ltGoneText = mode => t(mode === 'strict' ? 'lt.viaGoneClosed' : 'lt.viaGone');
     function ltGroupLabel() {
         return lt.groupMode === 'multi:fastest' ? t('lt.viaGroupFastest')
             : lt.groupMode.startsWith('multi') ? t('lt.viaGroupPrimary') : t('lt.viaGroupSingle');
     }
     // The connection choice: automatic, one server, or several ("the fastest of these").
     // Servers "only for chosen domains" come first, under their own heading.
-    function ltViaOptions(current, withPick) {
+    function ltViaOptions(current, withPick, mode) {
         const opts = [];
         if (withPick) opts.push(`<option value="__pick" selected disabled>${t('lt.viaPick')}</option>`);
         opts.push(`<option value=""${!withPick && !current ? ' selected' : ''}>${escapeHtml(ltGroupLabel())}</option>`);
@@ -6286,7 +6487,7 @@
         const resv = lt.servers.filter(s => s.reserved);
         const auto = lt.servers.filter(s => !s.reserved && s.in_group);
         const rest = lt.servers.filter(s => !s.reserved && !s.in_group);
-        if (current && current.includes(',') && ltViaKnown(current)) {
+        if (current && (current.includes(',') || ltIsPrio(current)) && ltViaKnown(current)) {
             opts.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(ltServerName(current))}</option>`);
         }
         opts.push(`<option value="__multi">${escapeHtml(t('lt.viaMulti'))}</option>`);
@@ -6299,13 +6500,106 @@
         if (gnames.length) opts.push(`<optgroup label="${escapeHtml(t('lt.viaGroups'))}">${gnames.map(n =>
             `<option value="g:${escapeHtml(n)}"${current === 'g:' + n ? ' selected' : ''}>◆ ${escapeHtml(n)}</option>`).join('')}</optgroup>`);
         if (current && !ltViaKnown(current)) {
-            opts.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(t('lt.viaGone'))}</option>`);
+            opts.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(ltGoneText(mode))}</option>`);
         }
         return opts.join('');
     }
 
-    // "Several servers…": tick the servers, the entries go through the fastest of them
+    // Flags in a server name: two "regional indicator" letters each; "🇷🇺🇳🇱" is two countries.
+    // Returns the two-letter codes, each once
+    function flagCodes(name) {
+        const pairs = String(name || '').match(/[\u{1F1E6}-\u{1F1FF}]{2}/gu) || [];
+        return [...new Set(pairs.map(p => [...p].map(c => String.fromCharCode(c.codePointAt(0) - 0x1F1E6 + 65)).join('')))];
+    }
+    const flagEmoji = cc => [...cc].map(c => String.fromCodePoint(c.charCodeAt(0) - 65 + 0x1F1E6)).join('');
+    // the country by its code in the panel language; EU is not a country and an unknown code
+    // has no name — older browsers throw on both, then our own word or the bare code
+    function countryName(cc) {
+        try {
+            const n = new Intl.DisplayNames([currentLanguage], { type: 'region', fallback: 'none' }).of(cc);
+            if (n && n !== cc) return n;
+        } catch (_) { /* no Intl.DisplayNames or an invalid code */ }
+        return cc === 'EU' ? t('lt.flagEU') : cc;
+    }
+
+    // "Several servers…": tick the servers; the entries go through the fastest of them, or
+    // through the first one that answers in the order set here (B65)
     let ltMultiTarget = null;
+    // order: ticked ids, in the order of priority; items: every server with its flags and
+    // search text, worked out once per opening (300 servers, a filter on every key press)
+    const ltm = { order: [], prio: false, query: '', flag: '', items: [] };
+
+    function ltmRenderFlags() {
+        const count = new Map();
+        let none = 0;
+        ltm.items.forEach(i => { if (!i.flags.length) none++; i.flags.forEach(f => count.set(f, (count.get(f) || 0) + 1)); });
+        const list = [...count].map(([cc, n]) => ({ cc, n, name: countryName(cc) })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+        const sel = $('#lt-multi-flag');
+        if (!sel) return;
+        sel.innerHTML = `<option value="">${escapeHtml(t('lt.flagAll'))} (${ltm.items.length})</option>`
+            + list.map(f => `<option value="${f.cc}">${flagEmoji(f.cc)} ${escapeHtml(f.name)} (${f.n})</option>`).join('')
+            + (none ? `<option value="-">${escapeHtml(t('lt.flagNone'))} (${none})</option>` : '');
+        sel.value = ltm.flag;
+    }
+
+    const ltmText = s => `<span class="ltm-text"><span class="ltm-name">${escapeHtml(s.name)}</span><span class="ltm-sub">${escapeHtml([s.sub, serverKind(s)].filter(Boolean).join(' · '))}</span></span>`;
+
+    // the ticked servers: always all of them, whatever the search and the country say
+    function ltmRenderPicked() {
+        const box = $('#lt-multi-picked');
+        if (!box) return;
+        const last = ltm.order.length - 1;
+        box.innerHTML = `<div class="ltg-sub">${escapeHtml(t('lt.multiPicked', { n: ltm.order.length }))}</div>`
+            + ltm.order.map((id, i) => {
+                const it = ltm.items.find(x => x.s.id === id);
+                return `<div class="ltm-item picked"><label><input type="checkbox" value="${escapeHtml(id)}" checked>
+                    ${ltm.prio ? `<span class="ltm-num">${i + 1}</span>` : ''}${ltmText(it.s)}</label>
+                    ${ltm.prio ? `<button type="button" class="ltm-move" data-move="-1" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(t('lt.moveUp'))}" title="${escapeHtml(t('lt.moveUp'))}" ${i === 0 ? 'disabled' : ''}>▲</button>
+                    <button type="button" class="ltm-move" data-move="1" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(t('lt.moveDown'))}" title="${escapeHtml(t('lt.moveDown'))}" ${i === last ? 'disabled' : ''}>▼</button>` : ''}</div>`;
+            }).join('');
+        $$('#lt-multi-way [data-way]').forEach(b => {
+            const on = (b.dataset.way === 'prio') === ltm.prio;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', String(on));
+        });
+        const hint = $('#lt-multi-hint'); if (hint) hint.textContent = t(ltm.prio ? 'lt.wayPrioHint' : 'lt.wayFastestHint');
+        // the threshold is about speed: an order of priority does not use it
+        $('#lt-multi-tol')?.closest('label')?.classList.toggle('hidden', ltm.prio);
+    }
+
+    function ltmRenderFound() {
+        const box = $('#lt-multi-list');
+        if (!box) return;
+        const q = ltm.query.trim().toLowerCase();
+        const found = ltm.items.filter(i => !ltm.order.includes(i.s.id)
+            && (!q || i.text.includes(q))
+            && (!ltm.flag || (ltm.flag === '-' ? !i.flags.length : i.flags.includes(ltm.flag)))).map(i => i.s);
+        const row = s => `<label class="ltm-item"><input type="checkbox" value="${escapeHtml(s.id)}">${ltmText(s)}</label>`;
+        const part = (title, list) => list.length ? `<div class="ltg-sub">${escapeHtml(title)}</div>${list.map(row).join('')}` : '';
+        box.innerHTML = (part(t('lt.viaReserved'), found.filter(s => s.reserved))
+            + part(t('lt.viaAuto'), found.filter(s => !s.reserved && s.in_group))
+            + part(t('lt.viaUnticked'), found.filter(s => !s.reserved && !s.in_group)))
+            || `<div class="lt-empty">${escapeHtml(t('lt.empty'))}</div>`;
+    }
+
+    function ltmToggle(id, on) {
+        ltm.order = ltm.order.filter(x => x !== id);
+        if (on) ltm.order.push(id);
+        ltmRenderPicked();
+        ltmRenderFound();
+    }
+
+    function ltmMove(id, by) {
+        const i = ltm.order.indexOf(id), j = i + by;
+        if (i < 0 || j < 0 || j >= ltm.order.length) return;
+        [ltm.order[i], ltm.order[j]] = [ltm.order[j], ltm.order[i]];
+        ltmRenderPicked();
+        // keep the finger (and the keyboard) on the same server; at the end of the list the
+        // button is disabled, so the opposite one takes the focus
+        const btns = [...$$('#lt-multi-picked .ltm-move')].filter(b => b.dataset.id === id);
+        (btns.find(b => b.dataset.move === String(by) && !b.disabled) || btns.find(b => !b.disabled))?.focus();
+    }
+
     function ltOpenMulti(entries, current) {
         ltMultiTarget = entries;
         // ticked: what these entries go through now — only when they all go the same way
@@ -6313,11 +6607,14 @@
             const ways = [...new Set(entries.map(e => e.via || ''))];
             current = ways.length === 1 ? ways[0] : '';
         }
-        const have = new Set(current && !current.startsWith('g:') ? current.split(',') : []);
-        const box = s => `<label class="ltm-item"><input type="checkbox" value="${escapeHtml(s.id)}" ${have.has(s.id) ? 'checked' : ''}><span>${escapeHtml(ltServerLabel(s))}</span></label>`;
-        const auto = lt.servers.filter(s => !s.reserved && s.in_group), rest = lt.servers.filter(s => !s.reserved && !s.in_group), resv = lt.servers.filter(s => s.reserved);
-        const part = (title, list) => list.length ? `<div class="ltg-sub">${escapeHtml(title)}</div>${list.map(box).join('')}` : '';
-        $('#lt-multi-list').innerHTML = part(t('lt.viaReserved'), resv) + part(t('lt.viaAuto'), auto) + part(t('lt.viaUnticked'), rest);
+        ltm.items = lt.servers.map(s => ({ s, flags: flagCodes(s.name), text: ltServerLabel(s).toLowerCase() }));
+        ltm.prio = ltIsPrio(current);
+        ltm.order = ltViaIds(current).filter(id => lt.servers.some(s => s.id === id));
+        ltm.query = ''; ltm.flag = '';
+        const search = $('#lt-multi-search'); if (search) search.value = '';
+        ltmRenderFlags();
+        ltmRenderPicked();
+        ltmRenderFound();
         const tsel = $('#lt-multi-tol');
         if (tsel) {
             tsel.innerHTML = `<option value="">${escapeHtml(t('lt.tolCommon', { ms: lt.defTol }))}</option>`
@@ -6328,14 +6625,16 @@
         showModal($('#lt-multi-modal'));
     }
     async function ltSaveMulti() {
-        const ids = [...$$('#lt-multi-list input:checked')].map(i => i.value);
+        const ids = [...ltm.order];
         if (!ids.length) { const m = $('#lt-multi-msg'); if (m) { m.textContent = t('lt.multiNeed'); m.className = 'validation-message error'; } return; }
         hideModal($('#lt-multi-modal'));
-        const server = ids.sort().join(',');
+        // one server alone has no order; the fastest set is kept sorted, the order means nothing there
+        const prio = ltm.prio && ids.length > 1;
+        const server = prio ? 'p:' + ids.join(',') : ids.sort().join(',');
         const ms = $('#lt-multi-tol')?.value || '';
         if (ltMultiTarget) { await ltSetVia(ltMultiTarget, server); if (ltMultiTarget.length > 1) ltClearSel(); }
         // the set's own switch threshold (B47); empty — the common one
-        if ((lt.tol[server] || '') !== (ms ? parseInt(ms, 10) : '')) {
+        if (!prio && (lt.tol[server] || '') !== (ms ? parseInt(ms, 10) : '')) {
             if (ms) lt.tol[server] = parseInt(ms, 10); else delete lt.tol[server];
             try { await ltPost('tolerance', { server, ms: ms ? parseInt(ms, 10) : null }); } catch (e) { ltErr(e); }
         }
@@ -6348,6 +6647,37 @@
     function ltGroupName(e) {
         if (e.group) return e.group;
         return e.src === 'mine' ? t('lt.ownGroup') : t('lt.noGroup');
+    }
+
+    // The "Artificial intelligence" section (B65): which subgroup an entry belongs to, '' — none.
+    // Cloud entries by the name of their group (domains and subnets alike), own entries — they
+    // have no group — by the domain itself.
+    const LT_AI = ['claude', 'openai', 'nano', 'other'];
+    const LT_AI_OWN = {
+        claude: ['anthropic.com', 'claude.ai', 'claude.com', 'claudeusercontent.com'],
+        openai: ['openai.com', 'chatgpt.com', 'chat.com', 'sora.com', 'oaistatic.com', 'oaiusercontent.com'],
+        nano: ['nanobanana.ai', 'nanabanana.ai'],
+        other: ['tavily.com', 'firecrawl.dev', 'perplexity.ai', 'mistral.ai', 'huggingface.co', 'gemini.google.com', 'aistudio.google.com',
+            'generativelanguage.googleapis.com', 'notebooklm.google.com', 'labs.google', 'copilot.microsoft.com', 'githubcopilot.com',
+            'x.ai', 'grok.com', 'groq.com', 'deepseek.com', 'openrouter.ai', 'cursor.com', 'cursor.sh', 'windsurf.com', 'codeium.com',
+            'elevenlabs.io', 'midjourney.com', 'suno.com', 'runwayml.com', 'replicate.com', 'cohere.com', 'poe.com', 'character.ai',
+            'higgsfield.ai', 'together.ai', 'fireworks.ai', 'lovable.dev', 'v0.dev', 'stability.ai', 'ideogram.ai', 'recraft.ai',
+            'manus.im', 'klingai.com', 'heygen.com', 'krea.ai', 'lmarena.ai', 'cerebras.ai', 'qwen.ai', 'kimi.com', 'moonshot.ai', 'crewai.com']
+    };
+    function ltAiSub(e) {
+        if (e.group) {
+            const g = e.group.toLowerCase();
+            return /anthropic|claude/.test(g) ? 'claude' : /openai|chatgpt/.test(g) ? 'openai'
+                : /nano ?banana/.test(g) ? 'nano' : /(^|[^a-z])ai([^a-z]|$)|gemini/.test(g) ? 'other' : '';
+        }
+        if (e.kind !== 'domain') return '';
+        const v = e.v.toLowerCase();
+        return LT_AI.find(k => LT_AI_OWN[k].some(d => v === d || v.endsWith('.' + d))) || '';
+    }
+    // the group a row stands under: a key for the checkbox and the name on screen
+    function ltGroupOf(e) {
+        const ai = ltAiSub(e);
+        return ai ? { key: 'ai:' + ai, ai, name: t('lt.ai.' + ai) } : { key: 'g:' + ltGroupName(e), ai: '', name: ltGroupName(e) };
     }
 
     function renderListTable() {
@@ -6386,7 +6716,7 @@
                 <td><span class="lt-tag ${e.src}">${srcLabel(e.src)}</span></td>
                 <td><button type="button" class="lt-sw ${e.on ? 'on' : ''}" aria-pressed="${e.on}"></button></td>
                 <td class="lt-c-via">${!ltViaAllowed() ? `<span class="lt-na">${t('lt.viaNa')}</span>`
-                    : `<select class="lt-select lt-via" data-via="${escapeHtml(e.via)}" ${e.on ? '' : 'disabled'}><option selected>${escapeHtml(e.via ? (ltViaKnown(e.via) ? ltServerName(e.via) : t('lt.viaGone')) : ltGroupLabel())}</option></select>`}</td>
+                    : `<select class="lt-select lt-via" data-via="${escapeHtml(e.via)}" ${e.on ? '' : 'disabled'}><option selected>${escapeHtml(e.via ? (ltViaKnown(e.via) ? ltServerName(e.via) : ltGoneText(e.mode)) : ltGroupLabel())}</option></select>`}</td>
                 <td class="lt-c-mode">${!ltViaAllowed() || !e.via ? '<span class="lt-na">—</span>'
                     : `<select class="lt-select lt-mode lt-mode-${e.mode}" ${e.on ? '' : 'disabled'} title="${escapeHtml(t('lt.modeHint'))}">
                         ${['fallback', 'strict', 'equal'].map(m => `<option value="${m}"${e.mode === m ? ' selected' : ''}>${escapeHtml(t('lt.mode_' + m))}</option>`).join('')}</select>`}</td>
@@ -6399,20 +6729,25 @@
         if (lt.grouped) {
             const groups = new Map();
             rows.forEach(e => {
-                const g = ltGroupName(e);
-                if (!groups.has(g)) groups.set(g, []);
-                groups.get(g).push(e);
+                const g = ltGroupOf(e);
+                if (!groups.has(g.key)) groups.set(g.key, { ...g, items: [] });
+                groups.get(g.key).items.push(e);
             });
-            // groups in name order; "without a group" and "my entries" at the end
-            const tail = new Set([t('lt.noGroup'), t('lt.ownGroup')]);
-            const names = [...groups.keys()].sort((a, b) => (tail.has(a) - tail.has(b)) || a.localeCompare(b));
-            for (const g of names) {
-                const items = groups.get(g);
-                const all = items.every(e => lt.sel.has(ltKey(e)));
-                html += `<tr class="lt-grp" data-g="${escapeHtml(g)}"><td><input type="checkbox" class="lt-gcb" ${all ? 'checked' : ''}></td>
-                    <td colspan="7">${escapeHtml(g)}<span class="lt-cnt">${t('lt.entries', { n: items.length })}</span></td></tr>`;
-                html += items.map(put).join('');
+            const allSel = items => items.every(e => lt.sel.has(ltKey(e)));
+            const head = (cls, key, name, items) => `<tr class="lt-grp ${cls}" data-g="${escapeHtml(key)}"><td><input type="checkbox" class="lt-gcb" ${allSel(items) ? 'checked' : ''}></td>
+                    <td colspan="7">${escapeHtml(name)}<span class="lt-cnt">${t('lt.entries', { n: items.length })}</span></td></tr>`;
+            const block = (g, cls) => { html += head(cls, g.key, g.name, g.items) + g.items.map(put).join(''); };
+            // the AI section first, its subgroups in a fixed order (B65)
+            const ai = LT_AI.map(k => groups.get('ai:' + k)).filter(Boolean);
+            if (ai.length) {
+                html += head('lt-sec', 'ai:*', '🤖 ' + t('lt.aiSection'), ai.flatMap(g => g.items));
+                ai.forEach(g => block(g, 'lt-subgrp'));
             }
+            // then the rest in name order; "without a group" and "my entries" at the end
+            const tail = new Set([t('lt.noGroup'), t('lt.ownGroup')]);
+            const rest = [...groups.values()].filter(g => !g.ai).sort((a, b) => (tail.has(a.name) - tail.has(b.name)) || a.name.localeCompare(b.name));
+            if (ai.length && rest.length) html += `<tr class="lt-sec lt-sec-rest"><td></td><td colspan="7">${escapeHtml(t('lt.restSection'))}</td></tr>`;
+            rest.forEach(g => block(g, ''));
         } else {
             html = rows.map(put).join('');
         }
@@ -6510,7 +6845,7 @@
         try { await ltPost('via', { values, server }); } catch (e) { ltErr(e); loadListTable(true); }
     }
 
-    // «Главный сервер» for entries with their own connection: fallback / strict / equal
+    // «Общий сервер» for entries with their own connection: fallback / strict / equal
     async function ltSetMode(entries, mode) {
         const own = entries.filter(e => e.via);
         const values = [...new Set(own.map(e => e.v))];
@@ -6587,7 +6922,8 @@
             if (tr.classList.contains('lt-grp')) {
                 if (!e.target.classList.contains('lt-gcb')) return;
                 const g = tr.dataset.g;
-                const items = ltVisible().filter(r => ltGroupName(r) === g);
+                // the box of the AI section takes all its subgroups
+                const items = ltVisible().filter(r => g === 'ai:*' ? !!ltAiSub(r) : ltGroupOf(r).key === g);
                 items.forEach(r => e.target.checked ? lt.sel.add(ltKey(r)) : lt.sel.delete(ltKey(r)));
                 renderListTable();
                 return;
@@ -6614,7 +6950,7 @@
         // hundreds of rows × dozens of servers would make the table slow on a phone
         const fillVia = el => {
             if (!el.classList?.contains('lt-via') || el.dataset.full) return;
-            el.innerHTML = ltViaOptions(el.dataset.via || '');
+            el.innerHTML = ltViaOptions(el.dataset.via || '', false, lt.entries.find(x => ltKey(x) === el.closest('tr')?.dataset.k)?.mode);
             el.dataset.full = '1';
         };
         body.addEventListener('focusin', e => fillVia(e.target));
@@ -6652,6 +6988,16 @@
         });
         $('#lt-groups-save')?.addEventListener('click', ltSaveGroups);
         $('#lt-multi-save')?.addEventListener('click', ltSaveMulti);
+        $('#lt-multi-search')?.addEventListener('input', e => { ltm.query = e.target.value; ltmRenderFound(); });
+        $('#lt-multi-flag')?.addEventListener('change', e => { ltm.flag = e.target.value; ltmRenderFound(); });
+        $$('#lt-multi-way [data-way]').forEach(b => b.addEventListener('click', () => { ltm.prio = b.dataset.way === 'prio'; ltmRenderPicked(); }));
+        ['#lt-multi-picked', '#lt-multi-list'].forEach(sel => $(sel)?.addEventListener('change', e => {
+            if (e.target.type === 'checkbox') ltmToggle(e.target.value, e.target.checked);
+        }));
+        $('#lt-multi-picked')?.addEventListener('click', e => {
+            const b = e.target.closest('.ltm-move');
+            if (b) ltmMove(b.dataset.id, parseInt(b.dataset.move, 10));
+        });
         $$('#lt-bulk [data-lt-bulk]').forEach(b => b.addEventListener('click', async () => {
             const what = b.dataset.ltBulk;
             if (what === 'clear') { lt.sel.clear(); renderListTable(); return; }
@@ -10055,7 +10401,7 @@
                     <label class="checkbox-inline">
                         <input type="checkbox" data-config-id="${escapeHtml(c.id)}" checked>
                         <span>${escapeHtml(c.name)}
-                            <span class="text-muted">(${escapeHtml(c.protocol)}${c.kind === 'file' ? ', ' + t('exportConfigs.asFile') : ''})</span>
+                            <span class="text-muted">(${escapeHtml(serverKind(c))}${c.kind === 'file' ? ', ' + t('exportConfigs.asFile') : ''})</span>
                         </span>
                     </label>
                 `).join('');
@@ -10094,7 +10440,7 @@
         // A comment line above each entry and a blank line between entries, so the
         // block stays readable once pasted into a note.
         const text = links.map(item => {
-            const kind = item.kind === 'subscription' ? t('exportConfigs.kindSubscription') : item.protocol;
+            const kind = item.kind === 'subscription' ? t('exportConfigs.kindSubscription') : serverKind(item);
             return `# ${item.name} — ${kind}\n${item.link}`;
         }).join('\n\n');
 
@@ -10108,7 +10454,7 @@
             if (files.length) {
                 filesList.innerHTML = files.map((f, i) => `
                     <div class="export-file-row">
-                        <span>${escapeHtml(f.name)} <span class="text-muted">(${escapeHtml(f.protocol)})</span></span>
+                        <span>${escapeHtml(f.name)} <span class="text-muted">(${escapeHtml(serverKind(f))})</span></span>
                         <button type="button" class="btn btn-secondary btn-sm" data-export-file="${i}">${t('exportConfigs.download')}</button>
                     </div>
                 `).join('');

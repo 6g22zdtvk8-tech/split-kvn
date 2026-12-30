@@ -42,7 +42,7 @@ emit() {
         { line = $0; gsub(/\r/, "", line) }
         # groups: "# === Name ===", or a banner line ("# ----…" / "# ====…") then "# Name"
         line ~ /^#[ ]*[-=][-=][-=][-=][-=][-=][-=][-=][-=][-=]+[ ]*$/ { expect = 1; next }
-        line ~ /^#[ ]*===/ { g = line; sub(/^#[ ]*=+[ ]*/, "", g); sub(/[ ]*=+[ ]*$/, "", g); if (src != "mine") grp = g; expect = 0; next }
+        line ~ /^#[ ]*===/ { g = line; sub(/^#[ ]*=+[ ]*/, "", g); sub(/[ ]*=+[ #]*$/, "", g); if (src != "mine") grp = g; expect = 0; next }
         expect && line ~ /^#/ && line !~ /^#off: / { g = line; sub(/^#[ ]*/, "", g); if (src != "mine") grp = g; expect = 0; next }
         line ~ /^#off: / { e = substr(line, 7); gsub(/[ \t]/, "", e); sub(/^\*\./, "", e); sub(/^\*/, "", e); if (e != "") print e "\t" kind "\t" proto "\t" src "\t" grp "\t0"; next }
         line ~ /^#/ || line ~ /^[ \t]*$/ { next }
@@ -193,7 +193,7 @@ case "$REQUEST_METHOD" in
         # the subscription a server came from, by name (shown next to the server)
         subs=$(jq -c '[(.subscriptions // [])[] | {key: .id, value: (.name // "")}] | from_entries' "$VPN_MANAGER_HOME/subscriptions.json" 2>/dev/null)
         [ -n "$subs" ] || subs='{}'
-        servers=$(multi_catalog | jq -c --argjson eff "$eff" --argjson ded "${ded:-[]}" --argjson subs "$subs" --argjson resv "${resv:-[]}" '[.[] | {id, name, protocol, in_group: (.id as $i | $eff | index($i) != null),
+        servers=$(multi_catalog | jq -c --argjson eff "$eff" --argjson ded "${ded:-[]}" --argjson subs "$subs" --argjson resv "${resv:-[]}" '[.[] | {id, name, protocol, security, transport_type, in_group: (.id as $i | $eff | index($i) != null),
                                                                   dedicated: (.id as $i | $ded | index($i) != null),
                                                                   reserved: (.id as $i | $resv | index($i) != null),
                                                                   sub: (if .subscription_id != "" then ($subs[.subscription_id] // "") else "" end)}]
@@ -298,7 +298,7 @@ case "$REQUEST_METHOD" in
                 json_success "{\"notes\":$(jq -c '.notes // {}' "$VPN_MANAGER_HOME/list-overrides.json")}"
                 ;;
             via)
-                # {"values":[..], "server":"<config id>" | ""} — "" back to the group's way
+                # {"values":[..], "server":"<config id>" | "id1,id2" | "p:id1,id2" | ""} — "" back to the group's way
                 SERVER=$(printf '%s' "$BODY" | jq -r '.server // ""')
                 VALUES=$(printf '%s' "$BODY" | jq -r '.values[]? | strings' | tr -d ' \t\r' | grep -v '^$')
                 [ -n "$VALUES" ] || { json_error "listtable.errors.empty" 400; exit 0; }
@@ -308,6 +308,17 @@ case "$REQUEST_METHOD" in
                         # a dedicated group (stage 3)
                         jq -e --arg n "${SERVER#g:}" '(.groups // {}) | has($n)' "$VPN_MANAGER_HOME/list-overrides.json" >/dev/null 2>&1 \
                             || { json_error "listtable.errors.server" 400; exit 0; } ;;
+                    p:*)
+                        # B65: "p:id1,id2,…" — by priority: the order is kept as it came (a server
+                        # named twice counts once, one server alone needs no order)
+                        SERVER="${SERVER#p:}"
+                        case "$SERVER" in *[!A-Za-z0-9_.@+,-]*) json_error "listtable.errors.server" 400; exit 0 ;; esac
+                        SERVER=$(printf '%s' "$SERVER" | tr ',' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ',' | sed 's/,$//')
+                        [ -n "$SERVER" ] || { json_error "listtable.errors.server" 400; exit 0; }
+                        for id in $(printf '%s' "$SERVER" | tr ',' ' '); do
+                            [ -f "$VPN_CONFIGS_DIR/$id.json" ] || { json_error "listtable.errors.server" 400; exit 0; }
+                        done
+                        case "$SERVER" in *,*) SERVER="p:$SERVER" ;; esac ;;
                     *[!A-Za-z0-9_.@+,-]*) json_error "listtable.errors.server" 400; exit 0 ;;
                     *)
                         # one server, or "id1,id2,…" — the fastest of these
