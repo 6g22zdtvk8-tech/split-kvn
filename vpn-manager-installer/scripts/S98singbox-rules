@@ -882,6 +882,9 @@ quick_restore() {
     return 1
 }
 
+# B77: the owner turned the VPN off (see S99sing-box)
+OWNER_OFF_FLAG="/opt/etc/vpn-manager/vpn-off"
+
 # B64: singbox0 is ready to carry the VPN: sing-box runs, the user has not stopped it,
 # and the link is UP. Only then must table 100 hold the working route; otherwise the
 # kill-switch blackhole alone is the right state.
@@ -937,6 +940,13 @@ start() {
     AUTOSTART_FLAG="/opt/etc/vpn-manager/autostart-enabled"
     if [ "$BOOT_START" = "1" ] && [ ! -f "$AUTOSTART_FLAG" ]; then
         echo "Autostart disabled, skipping rules"
+        return 0
+    fi
+    
+    # B77: with the VPN turned off by the owner there are no rules at all: marked traffic
+    # would end in the kill switch instead of going out directly
+    if [ -f "$OWNER_OFF_FLAG" ]; then
+        echo "VPN is turned off in the panel, no rules"
         return 0
     fi
     
@@ -1440,6 +1450,9 @@ start() {
     if [ "$(ipset list $IPSET_SERVERS 2>/dev/null | grep -c '^[0-9]')" = "0" ]; then
         ( sleep 20; refresh_vpn_servers_set ) >/dev/null 2>&1 </dev/null &
     fi
+
+    # B77: turned off while the rules were being built: the last word is the owner's
+    [ -f "$OWNER_OFF_FLAG" ] && stop
 
     echo "=== Done ==="
 }

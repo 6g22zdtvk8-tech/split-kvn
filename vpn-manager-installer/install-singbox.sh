@@ -1845,6 +1845,9 @@ start_services() {
         log_ok "dnsmasq restarted"
     fi
     
+    # A full install ends with a working VPN, whatever was turned off before it (B77)
+    rm -f "$VPN_MANAGER_HOME/vpn-off"
+
     # Start iptables rules
     "$INIT_RULES" start
     
@@ -2058,6 +2061,13 @@ run_update() {
 
     UPDATE_MODE=1
 
+    # B77: sing-box runs although the owner's "VPN off" is there: an older panel, which does
+    # not know the file, was put back for a while and turned the VPN on. The file is out of date
+    # (looked up by the config: a short test of a server runs a sing-box of its own)
+    if [ -f "$VPN_MANAGER_HOME/vpn-off" ] && pgrep -f "sing-box run -c $SINGBOX_CONFIG" >/dev/null 2>&1; then
+        rm -f "$VPN_MANAGER_HOME/vpn-off"
+    fi
+
     # Fingerprint the init scripts before and after, so we can tell the caller
     # whether the running services are now older than the files on disk.
     local rules_before="" singbox_before="" rules_after="" singbox_after=""
@@ -2089,8 +2099,11 @@ run_update() {
     [ -f /opt/etc/init.d/S99sing-box ] && singbox_after=$(md5sum /opt/etc/init.d/S99sing-box 2>/dev/null | awk '{print $1}')
 
     # A new sing-box binary was installed with the old one stopped: start it on the
-    # migrated config, rules after it (the kill switch holds VPN traffic meanwhile)
-    if [ -x /opt/etc/init.d/S99sing-box ] && ! pidof sing-box >/dev/null 2>&1; then
+    # migrated config, rules after it (the kill switch holds VPN traffic meanwhile).
+    # Turned off by the owner (B77): it stays off
+    if [ -f "$VPN_MANAGER_HOME/vpn-off" ]; then
+        log_info "VPN is turned off in the panel and stays off"
+    elif [ -x /opt/etc/init.d/S99sing-box ] && ! pidof sing-box >/dev/null 2>&1; then
         rm -f /opt/var/run/sing-box.stopped
         /opt/etc/init.d/S99sing-box start >/dev/null 2>&1
         SKIP_WARMUP=1 /opt/etc/init.d/S98singbox-rules start 0 >/dev/null 2>&1

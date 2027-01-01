@@ -4999,6 +4999,13 @@ a.link:hover {
     .lists-subtabs .subtab-dns,
     .lists-subtabs .subtab-table { grid-column: 1 / -1; }
 }
+/* between a phone and a wide screen the row ran out of the card and its last tab was cut off */
+@media (min-width: 601px) and (max-width: 1023px) {
+    .lists-subtabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .lists-subtabs .subtab-sep { display: none; }
+    .lists-subtabs .subtab-dns,
+    .lists-subtabs .subtab-table { grid-column: 1 / -1; }
+}
 
 /* B44: lists table */
 .lt-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
@@ -5236,18 +5243,26 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
     .lt-bulk-way { max-height: 22vh; }
 }
 
-/* B68: the main page with several connections: two pages and tiles that fold into a line */
+/* B68, B75: the main page with several connections: tiles that fold into a line, under them
+   one block with two pages — the tabs are its top, the chosen one is open to the page below */
 .home-nav, .tile-head, .tile-power, .home-lead { display: none; }
 .home-multi .home-nav { display: block; }
 .home-multi .home-lead { display: block; }
 .home-multi #home-all .section-header h2 { display: none; }
 .home-multi #home-all .section-actions { justify-content: flex-start; width: 100%; }
-.home-multi:not(.home-page-all) #home-all, .home-multi.home-page-all #home-active { display: none; }
-.home-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin-bottom: 0.5rem; color: var(--text-secondary); font-size: 0.875rem; }
-.home-tabs .subtab { min-height: 46px; padding: 0.5rem; font-size: 0.9375rem; }
-.home-tabs .subtab.active { color: #0b1a1d; font-weight: 600; }
+.home-multi:not(.home-page-all) #home-all, .home-multi.home-page-all #multi-tile { display: none; }
+.home-multi .home-block { margin-bottom: 2rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+.home-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; padding: 0.6rem 1rem; color: var(--text-secondary); font-size: 0.875rem; }
+.home-tabs { gap: 0; margin: 0; padding: 0; background: none; border-radius: 0; }
+.home-tabs .subtab { min-height: 50px; padding: 0.5rem; font-size: 0.9375rem; background: var(--bg-tertiary); border: solid var(--border-color); border-width: 1px 0; border-radius: 0; }
+.home-tabs .subtab:hover { background: var(--bg-hover); }
+.home-tabs .subtab.active { background: var(--bg-secondary); color: var(--text-primary); font-weight: 600; border-bottom-color: transparent; box-shadow: inset 0 3px 0 var(--accent-primary); }
+.home-tabs .subtab.active:first-child { border-right: 1px solid var(--border-color); }
+.home-tabs .subtab.active:last-child { border-left: 1px solid var(--border-color); }
+.home-multi #home-all { margin: 0; padding: 1rem; }
 .home-tabs .subtab:focus-visible, .tile-head:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .home-multi .hometile { margin-bottom: 1rem; padding: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: visible; }
+.home-multi .home-block #multi-tile { margin: 0; border: 0; background: none; }
 .home-multi .hometile.folded > :not(.tile-head):not(.tile-power) { display: none !important; }
 .home-multi .hometile > .status-card-header, .home-multi .hometile > .routing-tile-header { display: none; }
 .home-multi .hometile #system-monitor-body.collapsed { display: block; max-height: none; padding: 1.25rem; opacity: 1; }
@@ -5280,7 +5295,7 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .multi-foot { margin-top: 1rem; gap: 0.5rem 0.75rem; }
 .multi-foot .multi-tolerance { margin: 0; }
 .multi-row { grid-template-columns: 8px minmax(0, 1fr) auto 11.5rem 10rem 14.5rem; grid-template-areas: "dot name slot badge delay remove" ". why why why why why"; row-gap: 0.2rem; column-gap: 0.75rem; }
-.multi-row-name { white-space: normal; overflow-wrap: anywhere; }
+.multi-row-name { white-space: normal; overflow-wrap: break-word; }
 .multi-row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.4rem; color: #b0b7bf; white-space: normal; }
 .multi-row .multi-slot { width: auto; }
 .multi-row .multi-role-select { min-height: 42px; }
@@ -5294,8 +5309,15 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .multi-info .multi-counter, #multi-info .multi-counter { cursor: default; border: 0; background: none; padding: 0; font: inherit; }
 /* "All servers" */
 .home-multi .subscription-header { padding: 0.5rem 0.9rem; }
-.sub-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.25rem 0.75rem 0.6rem; }
-.sub-actions .btn, .home-server .btn { min-height: 42px; }
+.routing-refresh-in { display: none; }
+.home-multi .routing-refresh-in { display: inline-flex; min-height: 42px; margin: 0.75rem 0 0.5rem; }
+.home-server .multi-traffic { display: inline-flex; width: auto; margin: 0; flex-shrink: 0; }
+.ltm-tag { margin-left: 0.4rem; padding: 0 0.4rem; border: 1px solid; border-radius: 999px; font-size: 0.75rem; color: #b0b7bf; white-space: nowrap; }
+.ltm-list h4 { margin: 0.9rem 0 0.2rem; }
+.lt-shift { display: none; margin: 0.4rem 0 0; color: #b0b7bf; font-size: 0.8125rem; }
+@media (hover: hover) and (pointer: fine) { .lt-shift { display: block; } }
+.home-server-actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+.home-multi .subscription-actions .btn, .home-server .btn { min-height: 42px; padding: 0.35rem 0.8rem; font-size: 0.8125rem; justify-content: center; }
 .home-sep { margin: 1.25rem 0 0.5rem; font-size: 0.9375rem; }
 .config-item.home-server { gap: 0.75rem; padding: 0.45rem 0.75rem; }
 .home-server .config-name { margin: 0; white-space: normal; overflow-wrap: anywhere; }
@@ -5303,7 +5325,13 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .home-server .multi-badge.reserved-role { border: 1px solid; }
 .home-multi .multi-check { min-width: 40px; min-height: 40px; }
 #config-delete-btn { margin-right: auto; }
-@media (max-width: 760px) {
+#config-modal .modal-footer { flex-wrap: wrap; }   /* three buttons ran out of a 390 px screen */
+/* not wide enough for one line: "in use now" goes under the name, which keeps its width */
+@media (min-width: 821px) and (max-width: 1100px) {
+    .multi-row { grid-template-columns: 8px minmax(9rem, 1fr) 10rem minmax(5rem, 7rem) 12.75rem; grid-template-areas: "dot name badge delay remove" ". slot badge delay remove" ". why why why why"; }
+    .multi-row .multi-slot { justify-self: start; }
+}
+@media (max-width: 820px) {
     /* name and state on top, then why, "in use now", and the role with the buttons */
     .multi-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.4rem 0.6rem; padding: 0.6rem 0.6rem 0.6rem 0.75rem; }
     .multi-row .multi-dot { margin-top: 0.4rem; }
@@ -5318,14 +5346,26 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
     .multi-row .multi-row-actions { order: 6; flex: 0 0 calc(100% - 1.1rem); margin-left: 1.1rem; }
     .multi-row-actions:empty { display: none; }
     .multi-row-actions .btn { flex: 1 1 0; min-width: 0; padding: 0.35rem 0.5rem; justify-content: center; }
+}
+@media (min-width: 600px) and (max-width: 820px) {
+    /* room for the role and the buttons side by side */
+    .multi-row .multi-row-main { flex-basis: calc(100% - 12rem); }   /* the role never joins the line of the name */
+    .multi-row .multi-role-select { flex: 1 1 11rem; }
+    .multi-row .multi-row-actions { flex: 0 0 14.5rem; margin-left: auto; }
+}
+@media (max-width: 760px) {
     .home-multi #home-all .section-actions .btn { width: 100%; justify-content: flex-start; min-height: 44px; }
-    .sub-actions .btn { flex: 1 1 auto; }
     .home-multi .subscription-footer { overflow-wrap: anywhere; }
     .tile-power .btn { width: 100%; justify-content: center; }
+    /* the buttons go under the name, which keeps the whole width */
+    .home-multi .subscription-header { flex-wrap: wrap; }
+    .home-multi .subscription-actions { flex: 0 0 100%; margin-left: 0; }
+    .home-multi .subscription-actions .btn { flex: 1 1 auto; padding: 0.35rem 0.5rem; }
     .home-server { flex-wrap: wrap; }
-    .home-server .config-info { flex: 1 1 60%; }
-    .home-server .btn { margin-left: auto; }
-    .home-server .multi-badge { margin-left: 3.2rem; }
+    .home-server .config-info { flex: 1 1 calc(100% - 4rem); }
+    .home-server .multi-badge, .home-server .multi-traffic { margin-left: 3.2rem; }
+    .home-server .multi-badge + .multi-traffic { margin-left: 0; }
+    .home-server-actions { margin-left: auto; }
 }
 
 /* a list to choose from must look like one: the common "background" of these lists hid the arrow */

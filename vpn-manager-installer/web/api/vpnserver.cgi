@@ -648,7 +648,7 @@ add_user() {
     update_singbox_users
     
     # Restart sing-box (synchronous to ensure config is reloaded)
-    if [ -f "$SINGBOX_INIT" ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         # Verify sing-box is running
@@ -779,7 +779,7 @@ delete_user() {
     update_singbox_users
     
     # Restart sing-box (synchronous)
-    if [ -f "$SINGBOX_INIT" ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         if ! pgrep -f "sing-box" >/dev/null 2>&1; then
@@ -818,7 +818,7 @@ regenerate_user_uuid() {
     update_singbox_users
     
     # Restart sing-box (synchronous)
-    if [ -f "$SINGBOX_INIT" ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         if ! pgrep -f "sing-box" >/dev/null 2>&1; then
@@ -868,7 +868,7 @@ rename_user() {
     update_singbox_users
     
     # Restart sing-box (synchronous)
-    if [ -f "$SINGBOX_INIT" ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         if ! pgrep -f "sing-box" >/dev/null 2>&1; then
@@ -911,7 +911,7 @@ suspend_user() {
     
     update_singbox_users
     
-    if [ -f "$SINGBOX_INIT" ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         if ! pgrep -f "sing-box" >/dev/null 2>&1; then
@@ -1069,7 +1069,7 @@ import_users() {
     
     # Push to sing-box and restart (synchronous so client retry works immediately)
     update_singbox_users
-    if [ -f "$SINGBOX_INIT" ] && [ "$added" -gt 0 -o "$overwritten" -gt 0 ]; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off && [ "$added" -gt 0 -o "$overwritten" -gt 0 ]; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         sleep 2
         if ! pgrep -f "sing-box" >/dev/null 2>&1; then
@@ -1088,6 +1088,7 @@ server_start() {
         return
     fi
     
+    vpn_is_off && { json_error "errors.vpnIsOff" 409; return; }
     "$SINGBOX_INIT" start >/dev/null 2>&1
     sleep 2
     
@@ -1116,6 +1117,7 @@ server_restart() {
         return
     fi
     
+    vpn_is_off && { json_error "errors.vpnIsOff" 409; return; }
     "$SINGBOX_INIT" restart >/dev/null 2>&1
     sleep 2
     
@@ -1250,7 +1252,7 @@ change_server_port() {
     move_port_forward "$old_port" "$new_port" && forwarded=true
     
     # a type without users has no inbound yet: nothing to restart, VPN keeps running
-    if [ -f "$SINGBOX_INIT" ] && ! cmp -s "$cfg_prev" "$SINGBOX_CONFIG"; then
+    if [ -f "$SINGBOX_INIT" ] && ! vpn_is_off && ! cmp -s "$cfg_prev" "$SINGBOX_CONFIG"; then
         "$SINGBOX_INIT" restart >/dev/null 2>&1
         # sing-box may take a few seconds to come up after the restart
         local i=0

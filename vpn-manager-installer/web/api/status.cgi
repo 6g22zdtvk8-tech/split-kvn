@@ -84,7 +84,11 @@ get_vpn_status_full() {
     ipset_count=$(ipset list vpn_domains 2>/dev/null | grep -c '^[0-9]')
     [ -z "$ipset_count" ] && ipset_count=0
     
-    echo "{\"mode\":\"singbox\",\"singbox_status\":\"$singbox_status\",\"ss_status\":\"$ss_status\",\"pid\":$pid,\"uptime\":$uptime,\"active_config\":\"$active_config\",\"server\":\"$server\",\"port\":$port,\"method\":\"$method\",\"ipset_count\":$ipset_count}"
+    # B77: turned off by the owner (stays so), not merely not running
+    local off=false
+    vpn_is_off && off=true
+    
+    echo "{\"mode\":\"singbox\",\"off\":$off,\"singbox_status\":\"$singbox_status\",\"ss_status\":\"$ss_status\",\"pid\":$pid,\"uptime\":$uptime,\"active_config\":\"$active_config\",\"server\":\"$server\",\"port\":$port,\"method\":\"$method\",\"ipset_count\":$ipset_count}"
 }
 
 # Get services status

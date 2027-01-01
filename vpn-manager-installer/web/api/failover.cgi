@@ -185,6 +185,8 @@ trigger_check() {
         return
     fi
     
+    # turned off by the owner: there is nothing to check (B77)
+    vpn_is_off && { json_error "errors.vpnIsOff" 409; return; }
     log_action "FAILOVER_MANUAL_CHECK" "Triggered from UI"
     # Manual mode: probe regardless of failover_mode setting (no switch when off).
     # Run synchronously so that get_status() below sees fresh state.

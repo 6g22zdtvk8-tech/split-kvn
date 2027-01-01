@@ -444,7 +444,8 @@ case "$REQUEST_METHOD" in
             # Actions with active VPN (without specifying specific config)
             case "$CONFIG_ID" in
                 stop)
-                    # Stop VPN
+                    # Stop VPN (first the owner's word, so that nothing starts it meanwhile)
+                    vpn_owner_off
                     "$SINGBOX_INIT" stop >/dev/null 2>&1
                     # Remove iptables rules
                     "$SINGBOX_RULES_INIT" stop >/dev/null 2>&1
@@ -452,6 +453,7 @@ case "$REQUEST_METHOD" in
                     json_success "{\"message\":\"VPN stopped\",\"status\":\"stopped\"}"
                     ;;
                 start)
+                    vpn_owner_on
                     # Check if already running
                     if check_singbox_running; then
                         json_success "{\"message\":\"VPN already running\",\"status\":\"running\"}"
@@ -488,6 +490,7 @@ case "$REQUEST_METHOD" in
                     fi
                     ;;
                 restart)
+                    vpn_is_off && { json_error "errors.vpnIsOff" 409; exit 0; }
                     # Remove stop flag (for wrapper with auto-restart)
                     rm -f /opt/var/run/sing-box.stopped
                     singbox_restart
@@ -592,7 +595,8 @@ case "$REQUEST_METHOD" in
                             echo "disabled" > /tmp/ipv6-pending
                         fi
                         
-                        # Restart VPN
+                        # Restart VPN (Play turns it on)
+                        vpn_owner_on
                         singbox_restart
                         sleep 1
                         
@@ -600,7 +604,7 @@ case "$REQUEST_METHOD" in
                         SKIP_WARMUP=1 "$SINGBOX_RULES_INIT" start 0 >/dev/null 2>&1
                         
                         # Check status
-                        if check_ss_running; then
+                        if vpn_wait_up; then
                             # Start lists update (if first run) and warmup in background
                             # Use dig with the dnsmasq port, as nslookup doesn't support port
                             ( dig @127.0.0.1 -p $(dnsmasq_port) youtube.com +short +time=2 >/dev/null 2>&1; \
@@ -627,6 +631,7 @@ case "$REQUEST_METHOD" in
                     ;;
                     
                 restart)
+                    vpn_is_off && { json_error "errors.vpnIsOff" 409; exit 0; }
                     # Restart VPN with current configuration
                     singbox_restart
                     sleep 1
@@ -643,7 +648,8 @@ case "$REQUEST_METHOD" in
                     ;;
                     
                 stop)
-                    # Stop VPN
+                    # Stop VPN (first the owner's word, so that nothing starts it meanwhile)
+                    vpn_owner_off
                     "$SINGBOX_INIT" stop >/dev/null 2>&1
                     # Remove iptables rules
                     "$SINGBOX_RULES_INIT" stop >/dev/null 2>&1
@@ -653,6 +659,7 @@ case "$REQUEST_METHOD" in
                     
                 start)
                     # Start VPN
+                    vpn_owner_on
                     "$SINGBOX_INIT" start 0 >/dev/null 2>&1
                     sleep 1
                     # Apply iptables rules

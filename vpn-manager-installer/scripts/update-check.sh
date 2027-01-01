@@ -189,7 +189,7 @@ make_backup() {
     # being restored with a cut copy of itself, and every backup would nest all older ones.
     local exclude="$WORK_DIR/backup-exclude"
     mkdir -p "$WORK_DIR"
-    printf '%s\n' 'opt/etc/vpn-manager/backups' 'opt/etc/vpn-manager/backups/*' > "$exclude"
+    printf '%s\n' 'opt/etc/vpn-manager/backups' 'opt/etc/vpn-manager/backups/*' 'opt/etc/vpn-manager/vpn-off' > "$exclude"
     if (umask 077 && tar -cf - -X "$exclude" \
             -C / \
             opt/etc/vpn-manager \
@@ -205,6 +205,8 @@ make_backup() {
     return 1
 }
 
+# The owner's "VPN off" (vpn-off, B77) stays out of both: a rollback must not bring back
+# a choice the owner changed meanwhile.
 restore_backup() {
     local archive="$1"
     [ -s "$archive" ] || return 1
@@ -212,7 +214,7 @@ restore_backup() {
     # over the archive we are reading from.
     local exclude="$WORK_DIR/backup-exclude"
     mkdir -p "$WORK_DIR"
-    printf '%s\n' 'opt/etc/vpn-manager/backups' 'opt/etc/vpn-manager/backups/*' > "$exclude"
+    printf '%s\n' 'opt/etc/vpn-manager/backups' 'opt/etc/vpn-manager/backups/*' 'opt/etc/vpn-manager/vpn-off' > "$exclude"
     gzip -dc "$archive" | tar -xf - -X "$exclude" -C / 2>/dev/null || return 1
     return 0
 }
@@ -231,12 +233,15 @@ self_check() {
 
     # Let sing-box settle: a stop in progress still shows a pid for a moment
     # (26.09 test: the check passed, sing-box was gone a second later).
-    sleep 5
-    local i=0
-    while [ $i -lt 10 ] && ! pidof sing-box >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
-    pidof sing-box >/dev/null 2>&1 || { log "Self-check: sing-box is not running"; return 1; }
-    sleep 3
-    pidof sing-box >/dev/null 2>&1 || { log "Self-check: sing-box stopped right after start"; return 1; }
+    # B77: turned off by the owner, it must not run at all: then only the config is checked
+    if [ ! -f "$VPN_MANAGER_DIR/vpn-off" ]; then
+        sleep 5
+        local i=0
+        while [ $i -lt 10 ] && ! pidof sing-box >/dev/null 2>&1 && [ ! -f "$VPN_MANAGER_DIR/vpn-off" ]; do sleep 1; i=$((i + 1)); done
+        pidof sing-box >/dev/null 2>&1 || [ -f "$VPN_MANAGER_DIR/vpn-off" ] || { log "Self-check: sing-box is not running"; return 1; }
+        sleep 3
+        pidof sing-box >/dev/null 2>&1 || [ -f "$VPN_MANAGER_DIR/vpn-off" ] || { log "Self-check: sing-box stopped right after start"; return 1; }
+    fi
 
     if command -v sing-box >/dev/null 2>&1 && [ -s "$SINGBOX_CONFIG" ]; then
         sing-box check -c "$SINGBOX_CONFIG" >/dev/null 2>&1 || { log "Self-check: sing-box config rejected"; return 1; }

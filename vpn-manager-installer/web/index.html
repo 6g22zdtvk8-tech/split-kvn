@@ -252,15 +252,6 @@
         <main class="content">
             <!-- VPN Configurations Tab -->
             <section id="tab-vpn" class="tab-content active">
-                <!-- B68: several connections — two pages (homeLayout); hidden with one server -->
-                <div class="home-nav" id="home-nav">
-                    <div class="home-mode"><span data-i18n="home.modeText">Several servers work, one replaces another when it fails.</span>
-                        <button type="button" class="lt-link" id="home-single"><span data-i18n="home.toSingle">Switch to one server</span></button></div>
-                    <div class="subtabs home-tabs" role="tablist">
-                        <button type="button" class="subtab" role="tab" id="home-tab-active" data-home="active" aria-controls="home-active" data-i18n="home.active">Active connections</button>
-                        <button type="button" class="subtab" role="tab" id="home-tab-all" data-home="all" aria-controls="home-all" data-i18n="home.all">All servers</button>
-                    </div>
-                </div>
                 <div id="home-active">
                 <!-- Status Card -->
                 <div class="status-card hometile" id="vpn-status-card">
@@ -385,11 +376,24 @@
                         <div class="routing-segments-list" id="routing-tile-segments">
                             <!-- Filled dynamically: full cards with policy selection -->
                         </div>
+                        <!-- several servers: the heading with the button for this is not shown -->
+                        <button type="button" class="btn btn-secondary routing-refresh-in" id="routing-refresh-in" data-i18n="routing.refreshSegments">Refresh the home networks</button>
                     </div>
                 </div>
 
                 </div>
 
+                <!-- B75: several connections — one block under the tiles: the tabs, then the chosen page (homeLayout);
+                     with one server the tabs are hidden and the block is not drawn -->
+                <div class="home-block" id="home-block">
+                <div class="home-nav" id="home-nav">
+                    <div class="home-mode"><span data-i18n="home.modeText">Several servers work, one replaces another when it fails.</span>
+                        <button type="button" class="lt-link" id="home-single"><span data-i18n="home.toSingle">Switch to one server</span></button></div>
+                    <div class="subtabs home-tabs" role="tablist">
+                        <button type="button" class="subtab" role="tab" id="home-tab-active" data-home="active" aria-controls="multi-tile" data-i18n="home.active">Active connections</button>
+                        <button type="button" class="subtab" role="tab" id="home-tab-all" data-home="all" aria-controls="home-all" data-i18n="home.all">All servers</button>
+                    </div>
+                </div>
                 <!-- Configuration list -->
                 <div class="section" id="home-all">
                     <div class="section-header">
@@ -467,7 +471,7 @@
                     <!-- Several-connections tile: replaces the failover tile in multi mode (filled by renderMultiUI;
                          homeLayout puts it under the VPN tile) -->
                     <div class="status-card hometile hidden" id="multi-tile">
-                        <button type="button" class="tile-head" data-tile="active" aria-expanded="false"><span class="multi-dot" id="tile-dot-active"></span><span class="tile-text"><strong id="tile-title-active" data-i18n="multi.tileTitle">Active connections</strong><small id="tile-sum-active"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
+                        <button type="button" class="tile-head" data-tile="active" aria-expanded="false"><span class="multi-dot" id="tile-dot-active"></span><span class="tile-text"><strong id="tile-title-active"></strong><small id="tile-sum-active"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
                         <div class="tile-body">
                             <!-- B42: who leads — the main server, or the fastest by the regular check -->
                             <p class="ltm-note" data-i18n="home.which">Which server to use:</p>
@@ -477,7 +481,7 @@
                             </div>
                             <p class="ltm-note" id="multi-strategy-hint"></p>
                             <label class="multi-tolerance" id="multi-tolerance">
-                                <span data-i18n="multi.tolBefore">Switch to another server when it is faster by</span>
+                                <span id="multi-tol-text" data-i18n="multi.tolBefore">Switch to another server when it is faster by</span>
                                 <select class="lt-select" id="multi-tolerance-select"></select>
                                 <span data-i18n="multi.tolAfter">ms</span>
                             </label>
@@ -564,6 +568,7 @@
                     </div>
                     
                 </div>
+                </div><!-- /home-block -->
                     <!-- Multi mode: pending ticks, sticks to the bottom of the screen until applied -->
                     <div class="multi-apply-bar hidden" id="multi-apply-bar">
                         <div class="multi-apply-text">
@@ -737,10 +742,12 @@
                                 <div class="lt-bulk-head"><h4 id="lt-bulk-title" aria-live="polite"></h4>
                                     <button type="button" class="lt-link" data-lt-bulk="clear"><span aria-hidden="true">✕</span>&nbsp;<span data-i18n="lt.clearSel">Deselect</span></button></div>
                                 <div class="lt-bulk-way" id="lt-bulk-way"></div>
+                                <p class="lt-shift" data-i18n="lt.shift">Shift+click selects a range.</p>
                                 <div class="lt-bulk-btns">
                                     <button type="button" class="btn btn-primary" data-lt-bulk="via" data-i18n="lt.changeVia">Change connection</button>
                                     <button type="button" class="btn btn-secondary" data-lt-bulk="off"><span data-i18n="lt.disable">Don't use</span> <span class="lt-n"></span></button>
                                     <button type="button" class="btn btn-secondary" data-lt-bulk="on"><span data-i18n="lt.enable">Use</span> <span class="lt-n"></span></button>
+                                    <button type="button" class="btn btn-secondary" data-lt-bulk="reset"><span data-i18n="lt.reset">Reset to default</span> <span class="lt-n"></span></button>
                                     <button type="button" class="btn btn-secondary" data-lt-bulk="delete"><span data-i18n="lt.deleteOwn">Delete my entries</span> <span class="lt-n"></span></button>
                                 </div>
                             </div>

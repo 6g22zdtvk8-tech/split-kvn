@@ -481,6 +481,12 @@ run_check() {
     local mode=$(read_setting "failover_mode" "off")
     local can_switch="true"
 
+    # Turned off by the owner (B77): silence is not a failure of the server, nothing to replace
+    if [ -f "$VPN_MANAGER_HOME/vpn-off" ]; then
+        [ "$manual" = "manual" ] && log "VPN is turned off by the owner, nothing to check"
+        return 0
+    fi
+
     # Several connections: sing-box moves traffic to a live server, and multi-health.sh
     # (every minute) moves it off a dead main server; a third switcher would only fight them
     if jq -e '.mode == "multi"' "$VPN_MANAGER_HOME/multi.json" >/dev/null 2>&1; then

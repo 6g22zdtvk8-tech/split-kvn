@@ -87,6 +87,16 @@ ACTIVE_CONFIG="$VPN_MANAGER_HOME/active-config"
 DEVICE_ROUTING="$VPN_MANAGER_HOME/device-routing.json"
 AUTOSTART_FLAG="$VPN_MANAGER_HOME/autostart-enabled"
 
+# B77: the VPN turned off by the owner stays off until the owner turns it on. One file says so,
+# on the drive (it has to outlive a reboot). S99sing-box and S98singbox-rules start nothing
+# while it is there, so every background start is stopped in one place. Only the owner's own
+# "off" makes it: no stop of ours (restart, update, crash, restore) may, or the VPN would stay
+# down for somebody who never turned it off. Written only when something changes
+VPN_OFF_FLAG="$VPN_MANAGER_HOME/vpn-off"
+vpn_is_off() { [ -f "$VPN_OFF_FLAG" ]; }
+vpn_owner_off() { [ -f "$VPN_OFF_FLAG" ] || : > "$VPN_OFF_FLAG"; }
+vpn_owner_on() { [ ! -f "$VPN_OFF_FLAG" ] || rm -f "$VPN_OFF_FLAG"; }
+
 # ============================================
 # Router network auto-detection
 # ============================================
@@ -860,13 +870,25 @@ _multi_default_main() {
     fi
 }
 
+# sing-box starts after the rules, in the background: with many of them to build (the VPN was
+# off) that takes longer than our own steps, and "did not start" was said too early (B77)
+vpn_wait_up() {
+    local i=0
+    while [ $i -lt 20 ]; do
+        check_ss_running && return 0
+        sleep 1; i=$((i + 1))
+    done
+    return 1
+}
+
 # Restart sing-box on the freshly written config and put the firewall rules back,
 # the same sequence the Play button runs
 multi_restart_vpn() {
+    vpn_is_off && return 0    # saved, works after "Turn VPN on" (B77)
     singbox_restart
     sleep 1
     SKIP_WARMUP=1 "$SINGBOX_RULES_INIT" start 0 >/dev/null 2>&1
-    check_ss_running || return 1
+    vpn_wait_up || return 1
     # A fresh install that starts with several connections has never downloaded the
     # shared lists (single-server activation in vpn.cgi does it): fetch them once, in
     # the background and outside sing-box's own scripts — lists-update restarts it (B40)
@@ -1147,8 +1169,9 @@ multi_status_json() {
     local eff=$(multi_effective "$state")
     local proxies=$(curl -s -m 5 "$CLASH_API/proxies" 2>/dev/null)
     printf '%s' "$proxies" | jq -e '.proxies' >/dev/null 2>&1 || proxies='{"proxies":{}}'
-    local running=false
+    local running=false off=false
     check_ss_running && running=true
+    vpn_is_off && off=true
     local notices='[]'
     [ -s "$SERVER_NOTICES" ] && jq -e 'type == "array"' "$SERVER_NOTICES" >/dev/null 2>&1 && notices=$(jq -c '.[-5:]' "$SERVER_NOTICES")
     local checks='{}'
@@ -1161,7 +1184,7 @@ multi_status_json() {
     local sst='{}'
     [ -s "$SERVER_STATE" ] && jq -e 'type == "object"' "$SERVER_STATE" >/dev/null 2>&1 && sst=$(cat "$SERVER_STATE")
     multi_catalog | jq -c --argjson sst "$sst" --argjson up "$(cut -d. -f1 /proc/uptime)" --argjson st "$state" --argjson eff "$eff" --argjson px "$proxies" --argjson notices "$notices" \
-        --argjson limit "$MULTI_LIMIT" --argjson running "$running" --argjson chk "$checks" --argjson now "$(date +%s)" \
+        --argjson limit "$MULTI_LIMIT" --argjson running "$running" --argjson off "$off" --argjson tols "$(tolerance_for_sites)" --argjson chk "$checks" --argjson now "$(date +%s)" \
         --argjson dserv "$dserv" --argjson tol "$MULTI_TOLERANCE" --argjson iv "$MULTI_INTERVAL" --argjson skipped "$skipped" '
         (map({key: .id, value: .}) | from_entries) as $cat
         | $px.proxies as $p
@@ -1183,9 +1206,9 @@ multi_status_json() {
           # sing-box is alive whatever was written down before
           def dead($id; $d): ($sst[$id] // null) as $s | if $s.k == "down" and ($d == null or $d == 0)
               then {down_for: ([$up - $s.since, 0] | max), down_from: $s.from, reason: ($s.reason // "")} else {} end;
-        {mode: $st.mode, strategy: $st.strategy, checks_rev: ($chk._rev // 0), limit: $limit, tolerance: $tol, interval: $iv, skipped: $skipped, primary: $st.primary, members: $st.members, notices: $notices,
+        {mode: $st.mode, strategy: $st.strategy, checks_rev: ($chk._rev // 0), limit: $limit, tolerance: $tol, tolerance_sites: $tols, interval: $iv, skipped: $skipped, primary: $st.primary, members: $st.members, notices: $notices,
            last_check: ([$eff.ids[] | ($p["m-" + .].history // []) | .[-1].time? // empty] | max),
-           subscriptions: $st.subscriptions, truncated: $eff.truncated, running: $running,
+           subscriptions: $st.subscriptions, truncated: $eff.truncated, running: $running, off: $off,
            effective: [$eff.ids[] | . as $id | ("m-" + $id) as $t | last_delay($t) as $d
              | ($cat[$id] // {id: $id, name: $id, protocol: "", subscription_id: ""})
              # our own last check, if newer than sing-box history says: a failed check
@@ -3282,6 +3305,18 @@ domain_servers_json() {
         | group_by(.id) | map({key: .[0].id, value: (map(.e) | unique)}) | from_entries' "$LIST_OVERRIDES" 2>/dev/null || echo '{}'
 }
 
+# true — some entry goes through a set of servers that is compared by speed ("the fastest of",
+# "equal") and has no switch threshold of its own: the common threshold works for it
+tolerance_for_sites() {
+    jq -e '([(.off // [])[] | strings | ltrimstr("*.") | ltrimstr("*")]) as $off
+        | . as $ov | [(.via // {}) | to_entries[] | select(.value | type == "string" and . != "")
+           | (.key | ltrimstr("*.") | ltrimstr("*")) as $k | select($off | index($k) | not)
+           | .value as $s | select(($ov.tolerance // {})[$s] == null)
+           | (if ($s | startswith("g:")) then (($ov.groups // {})[$s | ltrimstr("g:")] // []) else ($s | split(",")) end | length) as $n
+           | select((($ov.mode // {})[$k] // ($ov.mode // {})[.key]) == "equal" or ($n > 1 and ($s | startswith("p:") | not)))]
+        | length > 0' "$LIST_OVERRIDES" >/dev/null 2>&1 && echo true || echo false
+}
+
 # Servers kept out of the shared group (JSON array of config ids): the ones whose role is
 # "only for chosen domains" ("reserved", set on the servers tab), and the servers of the
 # named dedicated groups of 3.1.0–3.1.2 some entry still goes through
@@ -3573,6 +3608,8 @@ _singbox_put_log_level() {
 }
 
 singbox_restart() {
+    # B77: turned off by the owner: the config is saved and waits, that is not a failure
+    vpn_is_off && return 0
     # Remove stop flag (for wrapper with auto-restart)
     rm -f /opt/var/run/sing-box.stopped
     if [ -x "$SINGBOX_INIT" ]; then

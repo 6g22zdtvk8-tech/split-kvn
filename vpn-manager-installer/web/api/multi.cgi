@@ -2,6 +2,7 @@
 # Several VPN connections at once (multi mode): one main server plus hot reserve.
 #   GET  /api/multi.cgi            → state with live per-server status
 #   POST /api/multi.cgi/mode       {"mode":"multi"|"single"}
+#   POST /api/multi.cgi/start      VPN on again after "Turn VPN off": the same group, main and strategy
 #   POST /api/multi.cgi/members    {"members":[ids],"subscriptions":[ids],"primary":"id"?}
 #   POST /api/multi.cgi/primary    {"id":"id"}           (no sing-box restart)
 #   POST /api/multi.cgi/check      re-check every server now
@@ -39,7 +40,8 @@ case "$REQUEST_METHOD" in
         # subscription refresh briefly has the old server file gone before it maps the
         # group to the new one, and a poll then would drop the server for good). Servers
         # deleted earlier leave multi.json here; no sing-box restart from this alone.
-        multi_prune_missing >/dev/null 2>&1
+        # "start" looks at the missing ones itself: the owner is told about them
+        [ "$ACTION" = start ] || multi_prune_missing >/dev/null 2>&1
         STATE=$(multi_state)
 
         case "$ACTION" in
@@ -70,6 +72,8 @@ case "$REQUEST_METHOD" in
                             apply_shadowsocks_config "$VPN_CONFIGS_DIR/$ACTIVE.json" \
                                 || { multi_save "$STATE"; json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0; }
                             set_active_config "$ACTIVE"
+                            # a switch to one server turns the VPN on, like Play on it (B77)
+                            vpn_owner_on
                             multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                         fi
                         log_action "MULTI" "Mode: one connection ($ACTIVE)"
@@ -79,6 +83,23 @@ case "$REQUEST_METHOD" in
                         ;;
                 esac
                 respond_state
+                ;;
+
+            start)
+                # Nothing of the owner's choice changes here (B75): the button used to start one
+                # server like Play does, and the mode silently became "one server"
+                multi_is_on || { json_error "multi.errors.notMulti" 409; exit 0; }
+                if [ "$(multi_effective "$STATE" | jq '.ids | length')" -eq 0 ]; then
+                    json_error "multi.errors.startEmpty" 400; exit 0
+                fi
+                GONE=$(printf '%s' "$STATE" | jq --argjson ok "$(multi_existing_ids)" '[.members[] | select(. as $m | $ok | index($m) | not)] | unique | length')
+                # servers sing-box refuses are left out, a missing main one is replaced with a notice
+                apply_multi_config || { json_error "$(singbox_reject_error multi.errors.apply)" 500; exit 0; }
+                vpn_owner_on
+                multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
+                multi_prune_missing >/dev/null 2>&1
+                log_action "VPN_STARTED" "Several connections, servers missing: ${GONE:-0}"
+                json_success "$(multi_status_json | jq -c --argjson n "${GONE:-0}" '. + {start_missing: $n}')"
                 ;;
 
             members)

@@ -171,13 +171,13 @@
             'dlg.fallback_main': "Used only when none of the chosen ones answers. The usual choice.",
             'dlg.fallback_fast': "The fastest of them is used only when none of the chosen ones answers. The usual choice.",
             'dlg.fallback_one': "Used only when none of the chosen ones answers. The usual choice.",
-            'dlg.strict': "If none of the chosen ones answers, the site does not open.",
-            'dlg.equalPrio_main': "The main server is compared with the chosen one whose turn it is. The site goes through the faster of the two.",
-            'dlg.equalPrio_fast': "The fastest of them is compared with the chosen one whose turn it is. The site goes through the faster of the two.",
-            'dlg.equalPrio_one': "It is compared with the chosen one whose turn it is. The site goes through the faster of the two.",
-            'dlg.equal_main': "The main server and the chosen ones are compared. The site goes through the fastest.",
-            'dlg.equal_fast': "They are compared with the chosen ones. The site goes through the fastest of all.",
-            'dlg.equal_one': "It is compared with the chosen ones. The site goes through the fastest.",
+            'dlg.strict': "If none of the chosen ones answers, the site does not open. For banks and accounts tied to a country.",
+            'dlg.equalPrio_main': "The main server is compared with the chosen one whose turn it is. The site goes through the faster of the two. Its address may change.",
+            'dlg.equalPrio_fast': "The fastest of them is compared with the chosen one whose turn it is. The site goes through the faster of the two. Its address may change.",
+            'dlg.equalPrio_one': "It is compared with the chosen one whose turn it is. The site goes through the faster of the two. Its address may change.",
+            'dlg.equal_main': "The main server and the chosen ones are compared. The site goes through the fastest. Its address may change.",
+            'dlg.equal_fast': "They are compared with the chosen ones. The site goes through the fastest of all. Its address may change.",
+            'dlg.equal_one': "It is compared with the chosen ones. The site goes through the fastest. Its address may change.",
             'lt.collapseAll': "Collapse all groups",
             'lt.expandAll': "Expand all groups",
             'dlg.differ': "They go differently now:",
@@ -196,6 +196,8 @@
             'home.askMulti': "The servers you ticked will work: {n}. When one fails, another replaces it.",
             'home.askMultiFirst': "At first {name} will work. Then tick the others on the page “All servers”.",
             'home.askRestart': "The VPN restarts: 2–3 seconds without connection.",
+            'home.askTurnsOn': "The VPN is off now. It will turn on with this server.",
+            'home.askStaysOff': "The VPN is off now and stays off. The choice will work when you turn it on.",
             'home.askYes': "Switch",
             'tab.short.vpn': "VPN",
             'tab.short.sites': "Sites",
@@ -256,6 +258,15 @@
             'home.add': "Enter a server by hand",
             'home.export': "Export servers and subscriptions",
             'home.subRefresh': "Update the list of servers",
+            'home.subRefreshShort': "Update",
+            'home.edit': "Edit",
+            'multi.tolBeforeSites': "For sites with servers of their own: switch to another one when it is faster by",
+            'why.skippedSays': "The reason: {reason}.",
+            'why.skippedBack': "It comes back by itself once the settings are fixed.",
+            'dlg.others': "Other servers",
+            'lt.reset': "Reset to default",
+            'lt.resetConfirm': "Reset {n}? They will be in use and go like the other sites of the list. Your own servers for them will be forgotten.",
+            'lt.shift': "Shift+click selects a range.",
             'home.subOn': "on: {n} of {all}",
             'home.standalone': "Separate servers",
             'home.deleteServer': "Delete the server",
@@ -305,7 +316,7 @@
             'lt.wayFastest': 'Fastest',
             'lt.wayPrio': "In order",
             'lt.wayFastestHint': "The sites go through the fastest of the chosen servers.",
-            'lt.wayPrioHint': "The sites go through the first server. If it stops answering, through the next one.",
+            'lt.wayPrioHint': "The sites go through the first server. If it stops answering, through the next one, within a minute or two. It answers again: back in about three minutes.",
             'lt.flagTitle': 'Country, by the flag in the name',
             'lt.flagAll': 'All countries',
             'lt.flagNone': 'No flag',
@@ -325,6 +336,8 @@
             'role.title': "Main: traffic goes through it. Backup: replaces the main one. For sites: only the sites you chose go through it.",
             'role.setReserved': "The server now works only for the sites you chose. The VPN restarts, the connection blinks for a couple of seconds",
             'role.setAuto': "The server is in the common work again. The VPN restarts, the connection blinks for a couple of seconds",
+            'role.setReservedOff': "Saved: the server is only for the sites you chose. The VPN stays off",
+            'role.setAutoOff': "Saved: the server is in the common work again. The VPN stays off",
             'role.sep': "Only for the sites you chose",
             'role.sepHint': "Choose sites",
             'role.domainsN': "sites: {n}",
@@ -566,6 +579,7 @@
             'multi.modeMulti': 'Several connections',
             'multi.modeMultiWhat': 'several servers, switching on failure',
             'multi.switchedMulti': 'Several-connections mode is on',
+            'multi.switchedMultiOff': 'Several servers chosen. The VPN stays off',
             'multi.switchedSingle': 'One-connection mode is on',
             'multi.tileTitle': 'Active connections',
             'multi.counter': "servers: {n} of {limit}",
@@ -588,6 +602,7 @@
             'multi.strategyFastest': 'Fastest',
             'multi.tolBefore': 'Switch to another server when it is faster by',
             'multi.tolAfter': 'ms',
+            'multi.tolSetOff': 'Switch threshold: {ms} ms. Saved, the VPN stays off',
             'multi.tolSet': 'Switch threshold: {ms} ms. sing-box restarts — the internet blinks for a couple of seconds',
             'multi.strategyPrimaryHint': "Traffic goes through the main server. If it does not answer, a backup one replaces it.",
             'multi.ivBefore': 'Check the servers',
@@ -595,11 +610,13 @@
             'multi.everyN': 'every {n} minutes',
             'multi.every60': 'every hour',
             'multi.ivHint': "Rarer checks save mobile traffic: one check is about 16 KB per server. Servers nothing goes through now are checked less often, once in half an hour.",
+            'multi.ivSetOff': 'Servers will be checked {every}. Saved, the VPN stays off',
             'multi.ivSet': 'Servers are checked {every}. sing-box restarts — the internet blinks for a couple of seconds',
             'multi.appliedSkipped': 'Applied. Servers left out because sing-box does not accept them: {n}',
             'multi.errors.skipped': 'sing-box does not accept this server, it cannot be the main one',
             'multi.strategyFastestHint': 'Traffic goes through the fastest server: the router measures all of them {every} and switches only when another one is clearly faster.',
             'multi.strategySet': 'Mode changed',
+            'multi.strategySetOff': 'Mode changed. The VPN stays off',
             'multi.statusReturning': 'Moving traffic back…',
             'multi.checkOne': 'Check this server now',
             'multi.queued': 'In the queue',
@@ -624,10 +641,12 @@
             'multi.pending': 'Selected {n} of {limit} · not applied yet',
             'multi.pendingEmpty': 'Nothing selected · tick at least one server',
             'multi.applyNote': 'VPN restarts: 2–3 s without connection',
+            'multi.applyNoteOff': 'The VPN is off and stays off. The choice will work when you turn it on',
             'multi.apply': 'Apply',
             'multi.applying': 'Applying…',
             'multi.reset': 'Cancel',
             'multi.applied': 'Selection applied',
+            'multi.appliedOff': 'Selection saved. The VPN stays off',
             'multi.primarySet': 'Main server changed',
             'multi.checkDone': 'Check completed',
             'multi.loadError': 'Could not load the several-connections state: ',
@@ -637,6 +656,10 @@
             'multi.errors.notFound': 'A selected server no longer exists. Refresh the page.',
             'multi.errors.apply': 'Could not build the configuration for the selected servers',
             'multi.errors.start': 'The configuration was applied, but the VPN did not start',
+            'multi.errors.startEmpty': 'The VPN was not turned on: none of the chosen servers exists any more. Choose servers in “All servers”.',
+            'multi.errors.notMulti': 'The mode was changed on another device. Refresh the page.',
+            'multi.startMissing': 'The VPN is on. Chosen servers that no longer exist: {n}, it works without them.',
+            'multi.startSkipped': 'The VPN is on. Servers whose settings do not fit: {n}, it works without them.',
             
             // Remote lists modal
             'remoteLists.title': 'Downloaded Domain and Subnet Lists',
@@ -683,7 +706,7 @@
             
             // Config modal
             'configModal.titleAdd': 'Add VPN Configuration',
-            'configModal.titleEdit': 'Edit VPN Configuration',
+            'configModal.titleEdit': 'Edit server',
             'configModal.name': 'Name',
             'configModal.namePlaceholder': 'My VPN server',
             'configModal.server': 'Server address',
@@ -1463,6 +1486,7 @@
             'errors.emptyListServersKept': 'New list is empty. Current servers kept.',
             'errors.noSupportedServers': 'No servers with supported protocols found',
             'errors.singboxStartFailed': 'sing-box failed to start',
+            'errors.vpnIsOff': 'The VPN is off. Turn it on first',
             'errors.ssPluginUnsupported': 'Not added: this Shadowsocks key needs the plugin “{reason}”, the router cannot work with it. v2ray-plugin and simple-obfs are supported.',
             'errors.ssPluginOptions': 'Not saved: the router cannot work with these settings of the Shadowsocks disguise ({reason})',
             'errors.serverRejected': 'Nothing changed, the VPN works as before: sing-box does not accept this server ({reason})',
@@ -1698,13 +1722,13 @@
             'dlg.fallback_main': "Включается, только если ни один выбранный не отвечает. Обычный вариант.",
             'dlg.fallback_fast': "Самый быстрый из них включается, только если ни один выбранный не отвечает. Обычный вариант.",
             'dlg.fallback_one': "Включается, только если ни один выбранный не отвечает. Обычный вариант.",
-            'dlg.strict': "Если ни один выбранный не отвечает, сайт не откроется.",
-            'dlg.equalPrio_main': "Главный сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый.",
-            'dlg.equalPrio_fast': "Самый быстрый из них сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый.",
-            'dlg.equalPrio_one': "Он сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый.",
-            'dlg.equal_main': "Главный сравнивается с выбранными. Сайт идёт через самый быстрый.",
-            'dlg.equal_fast': "Они сравниваются с выбранными. Сайт идёт через самый быстрый из всех.",
-            'dlg.equal_one': "Он сравнивается с выбранными. Сайт идёт через самый быстрый.",
+            'dlg.strict': "Если ни один выбранный не отвечает, сайт не откроется. Для банков и аккаунтов, привязанных к стране.",
+            'dlg.equalPrio_main': "Главный сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый. Адрес при этом может меняться.",
+            'dlg.equalPrio_fast': "Самый быстрый из них сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый. Адрес при этом может меняться.",
+            'dlg.equalPrio_one': "Он сравнивается с выбранным, чья сейчас очередь. Сайт идёт через более быстрый. Адрес при этом может меняться.",
+            'dlg.equal_main': "Главный сравнивается с выбранными. Сайт идёт через самый быстрый. Адрес при этом может меняться.",
+            'dlg.equal_fast': "Они сравниваются с выбранными. Сайт идёт через самый быстрый из всех. Адрес при этом может меняться.",
+            'dlg.equal_one': "Он сравнивается с выбранными. Сайт идёт через самый быстрый. Адрес при этом может меняться.",
             'lt.collapseAll': "Свернуть все группы",
             'lt.expandAll': "Развернуть все группы",
             'dlg.differ': "Сейчас по-разному:",
@@ -1723,6 +1747,8 @@
             'home.askMulti': "Заработают отмеченные серверы: {n}. Один перестал отвечать — его заменит другой.",
             'home.askMultiFirst': "Сначала будет работать {name}. Потом отметьте остальные на странице «Все серверы».",
             'home.askRestart': "VPN перезапустится: 2–3 секунды без связи.",
+            'home.askTurnsOn': "VPN сейчас выключен. Он включится с этим сервером.",
+            'home.askStaysOff': "VPN сейчас выключен и останется выключенным. Выбор заработает, когда вы его включите.",
             'home.askYes': "Перейти",
             'tab.short.vpn': "VPN",
             'tab.short.sites': "Сайты",
@@ -1783,6 +1809,15 @@
             'home.add': "Ввести сервер вручную",
             'home.export': "Экспорт серверов и подписок",
             'home.subRefresh': "Обновить список серверов",
+            'home.subRefreshShort': "Обновить",
+            'home.edit': "Изменить",
+            'multi.tolBeforeSites': "Для сайтов с отдельными серверами: переключаться на другой, если он быстрее на",
+            'why.skippedSays': "Причина: {reason}.",
+            'why.skippedBack': "Вернётся сам, когда настройки исправят.",
+            'dlg.others': "Остальные серверы",
+            'lt.reset': "Сбросить к умолчанию",
+            'lt.resetConfirm': "Сбросить {n}? Они будут использоваться и пойдут как остальные сайты списка. Выбранные для них серверы забудутся.",
+            'lt.shift': "Shift+клик выделяет диапазон.",
             'home.subOn': "включено {n} из {all}",
             'home.standalone': "Отдельные серверы",
             'home.deleteServer': "Удалить сервер",
@@ -1832,7 +1867,7 @@
             'lt.wayFastest': 'Самый быстрый',
             'lt.wayPrio': "По порядку",
             'lt.wayFastestHint': "Сайты идут через самый быстрый из выбранных серверов.",
-            'lt.wayPrioHint': "Сайты идут через первый сервер. Он перестал отвечать — через следующий.",
+            'lt.wayPrioHint': "Сайты идут через первый сервер. Он перестал отвечать — через следующий, в течение минуты-двух. Снова отвечает — обратно, примерно через три минуты.",
             'lt.flagTitle': 'Страна — по флажку в названии',
             'lt.flagAll': 'Все страны',
             'lt.flagNone': 'Без флага',
@@ -1852,6 +1887,8 @@
             'role.title': "Главный: трафик идёт через него. Запасной: заменяет главный. Для сайтов: через него идут только выбранные вами сайты.",
             'role.setReserved': "Сервер теперь работает только для выбранных сайтов. VPN перезапускается, связь моргнёт на пару секунд",
             'role.setAuto': "Сервер снова в общей работе. VPN перезапускается, связь моргнёт на пару секунд",
+            'role.setReservedOff': "Сохранено: сервер только для выбранных сайтов. VPN остаётся выключенным",
+            'role.setAutoOff': "Сохранено: сервер снова в общей работе. VPN остаётся выключенным",
             'role.sep': "Только для выбранных вами сайтов",
             'role.sepHint': "Выбрать сайты",
             'role.domainsN': "сайтов: {n}",
@@ -2093,6 +2130,7 @@
             'multi.modeMulti': 'Несколько подключений',
             'multi.modeMultiWhat': 'несколько серверов, замена при сбое',
             'multi.switchedMulti': 'Включён режим нескольких подключений',
+            'multi.switchedMultiOff': 'Выбрано несколько серверов. VPN остаётся выключенным',
             'multi.switchedSingle': 'Включён режим одного подключения',
             'multi.tileTitle': 'Активные соединения',
             'multi.counter': "серверов: {n} из {limit}",
@@ -2115,6 +2153,7 @@
             'multi.strategyFastest': 'Самый быстрый',
             'multi.tolBefore': 'Переключаться на другой сервер, если он быстрее на',
             'multi.tolAfter': 'мс',
+            'multi.tolSetOff': 'Порог переключения: {ms} мс. Сохранено, VPN остаётся выключенным',
             'multi.tolSet': 'Порог переключения: {ms} мс. sing-box перезапускается — интернет моргнёт на пару секунд',
             'multi.strategyPrimaryHint': "Трафик идёт через главный сервер. Если он не отвечает, его заменяет запасной.",
             'multi.ivBefore': 'Проверять серверы',
@@ -2122,11 +2161,13 @@
             'multi.everyN': 'раз в {n} мин',
             'multi.every60': 'раз в час',
             'multi.ivHint': "Редкая проверка экономит мобильный трафик: одна проверка — около 16 КБ на сервер. Серверы, через которые сейчас ничего не идёт, проверяются реже, раз в полчаса.",
+            'multi.ivSetOff': 'Серверы будут проверяться {every}. Сохранено, VPN остаётся выключенным',
             'multi.ivSet': 'Серверы проверяются {every}. sing-box перезапускается — интернет моргнёт на пару секунд',
             'multi.appliedSkipped': 'Применено. Пропущено серверов, которые sing-box не принимает: {n}',
             'multi.errors.skipped': 'sing-box не принимает этот сервер, главным он быть не может',
             'multi.strategyFastestHint': 'Трафик идёт через самый быстрый сервер: роутер меряет все {every} и переключается, только если другой заметно быстрее.',
             'multi.strategySet': 'Режим изменён',
+            'multi.strategySetOff': 'Режим изменён. VPN остаётся выключенным',
             'multi.statusReturning': 'Возвращаем трафик…',
             'multi.checkOne': 'Проверить этот сервер сейчас',
             'multi.queued': 'В очереди',
@@ -2151,10 +2192,12 @@
             'multi.pending': 'Выбрано {n} из {limit} · ещё не применено',
             'multi.pendingEmpty': 'Ничего не выбрано · отметьте хотя бы один сервер',
             'multi.applyNote': 'VPN перезапустится: 2–3 с без связи',
+            'multi.applyNoteOff': 'VPN выключен и останется выключенным. Выбор заработает, когда вы его включите',
             'multi.apply': 'Применить',
             'multi.applying': 'Применяю…',
             'multi.reset': 'Отменить',
             'multi.applied': 'Выбор применён',
+            'multi.appliedOff': 'Выбор сохранён. VPN остаётся выключенным',
             'multi.primarySet': 'Главный сервер изменён',
             'multi.checkDone': 'Проверка выполнена',
             'multi.loadError': 'Не удалось загрузить состояние режима нескольких подключений: ',
@@ -2164,6 +2207,10 @@
             'multi.errors.notFound': 'Одного из выбранных серверов уже нет. Обновите страницу.',
             'multi.errors.apply': 'Не удалось собрать конфигурацию для выбранных серверов',
             'multi.errors.start': 'Конфигурация применена, но VPN не запустился',
+            'multi.errors.startEmpty': 'VPN не включён: ни одного из выбранных серверов больше нет. Выберите серверы во вкладке «Все серверы».',
+            'multi.errors.notMulti': 'Режим изменили на другом устройстве. Обновите страницу.',
+            'multi.startMissing': 'VPN включён. Выбранных серверов, которых больше нет: {n}. Работает без них.',
+            'multi.startSkipped': 'VPN включён. Серверов с неподходящими настройками: {n}. Работает без них.',
             
             // Remote lists modal
             'remoteLists.title': 'Скачанные списки доменов и подсетей',
@@ -2210,7 +2257,7 @@
             
             // Config modal
             'configModal.titleAdd': 'Добавить VPN-конфигурацию',
-            'configModal.titleEdit': 'Редактировать VPN-конфигурацию',
+            'configModal.titleEdit': 'Изменить сервер',
             'configModal.name': 'Название',
             'configModal.namePlaceholder': 'Мой VPN сервер',
             'configModal.server': 'Адрес сервера',
@@ -2848,6 +2895,7 @@
             'errors.emptyListServersKept': 'Новый список пуст. Текущие серверы сохранены.',
             'errors.noSupportedServers': 'Не найдено серверов с поддерживаемыми протоколами',
             'errors.singboxStartFailed': 'sing-box не запустился',
+            'errors.vpnIsOff': 'VPN выключен. Сначала включите его',
             'errors.ssPluginUnsupported': 'Не добавлено: этому ключу Shadowsocks нужен плагин «{reason}», роутер с ним работать не умеет. Поддерживаются v2ray-plugin и simple-obfs.',
             'errors.ssPluginOptions': 'Не сохранено: с такой настройкой маскировки Shadowsocks роутер работать не умеет ({reason})',
             'errors.serverRejected': 'Ничего не изменилось, VPN работает как раньше: sing-box не принимает этот сервер ({reason})',
@@ -3756,6 +3804,7 @@
         const vpn = data.vpn || {};
         const isRunning = vpn.singbox_status === 'running';
         state.vpnRunning = isRunning;
+        state.vpnOff = !!vpn.off && !isRunning;
         
         // Update Device ID in header
         const deviceIdValue = $('#device-id-value');
@@ -3781,7 +3830,7 @@
         // Update header indicator
         elements.vpnStatusIndicator.className = `status-indicator ${isRunning ? 'running' : 'stopped'}`;
         elements.vpnStatusIndicator.querySelector('.status-text').textContent = 
-            isRunning ? t('header.vpnActive') : t('header.vpnStopped');
+            isRunning ? t('header.vpnActive') : t(state.vpnOff ? 'home.vpnOff' : 'header.vpnStopped');
         
         // Update status badge
         elements.statusBadge.className = `status-badge ${isRunning ? 'running' : 'stopped'}`;
@@ -3889,6 +3938,8 @@
         } catch (_) { state.reservedIds = state.reservedIds || new Set(); }
     }
     const isReserved = id => !!state.reservedIds?.has(String(id));
+    // marked "For sites" in the panel: by its role, or because only some sites go through it
+    const isForSites = id => (isReserved(id) || !!(multiState.domainServers || {})[String(id)]) && !multiEffectiveById(String(id));
 
     async function setServerRole(id, reserved) {
         try {
@@ -3896,7 +3947,7 @@
             state.reservedIds = new Set((r.data?.reserved || []).map(String));
             renderConfigs();
             renderMultiUI();
-            showToast(t(reserved ? 'role.setReserved' : 'role.setAuto'), 'success', 6000);
+            showToast(t(offKey(reserved ? 'role.setReserved' : 'role.setAuto')), 'success', 6000);
             // the shared group is rebuilt in the background
             setTimeout(() => { if (typeof loadMultiState === 'function') loadMultiState(); }, 4000);
         } catch (e) { showToast(e.message || 'Error', 'error'); }
@@ -3969,7 +4020,10 @@
                         ${!multiOn() && !isExpanded && subConfigs.length > 1 ? `
                             <span class="subscription-count">+${subConfigs.length - (hasActiveServer ? 1 : 0)} ${t('vpn.servers').toLowerCase()}</span>
                         ` : ''}
-                        ${multiOn() ? '' : `<div class="subscription-actions">
+                        ${multiOn() ? `<div class="subscription-actions">
+                            ${[['refresh', 'home.subRefreshShort', 'home.subRefresh'], ['rename-sub', 'subscription.rename', 'subscription.rename'], ['delete-sub', 'vpn.delete', 'subscription.deleteTitle']].map(([act, text, full]) =>
+                                `<button type="button" class="btn btn-secondary" data-action="${act}" aria-label="${escapeHtml(`${t(full)}: ${sub.name}`)}">${escapeHtml(t(text))}</button>`).join('')}
+                        </div>` : `<div class="subscription-actions">
                             <button class="btn btn-sm btn-icon" data-action="rename-sub" title="${t('subscription.rename')}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
@@ -3990,10 +4044,6 @@
                             </button>
                         </div>`}
                     </div>
-                    ${multiOn() && isExpanded ? `<div class="sub-actions">
-                        <button type="button" class="btn btn-secondary" data-action="refresh">${t('home.subRefresh')}</button>
-                        <button type="button" class="btn btn-secondary" data-action="rename-sub">${t('subscription.rename')}</button>
-                        <button type="button" class="btn btn-secondary" data-action="delete-sub">${t('subscription.deleteTitle')}</button></div>` : ''}
                     <div class="subscription-servers ${isExpanded ? '' : 'hidden'}">
                         ${renderConfigsRoleOrdered(subConfigs, true)}
                     </div>
@@ -4189,6 +4239,10 @@
         return (n / 1024 ** i).toLocaleString(currentLanguage, { maximumFractionDigits: 1 }) + ' ' + t('size.' + ['b', 'kb', 'mb', 'gb', 'tb'][i]);
     }
 
+    // the networks opened by a link from the lists: for this visit only, not the owner's choice
+    let homePeekNets = false;
+    const tileOpen = k => home.open[k] || (k === 'nets' && homePeekNets);
+
     function homeLayout() {
         const tab = $('#tab-vpn'), on = multiOn();
         if (!tab) return;
@@ -4197,15 +4251,19 @@
             const acts = $('#home-all .section-actions'), tile = $('#multi-tile'), notices = $('#server-notices');
             const start = $('#start-vpn-btn'), stop = $('#stop-vpn-btn'), ip = $('#check-ip-btn');
             if (on) {
-                // the order of the one-server page: the state, the router, the networks, then the servers
-                $('#routing-tile').after(tile);
-                $('#home-nav').append(notices);
+                // the tiles stay on top as with one server; under them one block: the tabs and the chosen page
+                $('#home-all').before(tile);
+                tab.prepend(notices);
                 $('#tile-power').prepend(start, stop);
                 $('#multi-foot').append(ip);
             } else {
                 $('#failover-tile').before(notices, tile);
                 acts.prepend(start, stop, ip);
             }
+            [[tile, 'home-tab-active'], [$('#home-all'), 'home-tab-all']].forEach(([el, by]) => {
+                if (on) { el.setAttribute('role', 'tabpanel'); el.setAttribute('aria-labelledby', by); }
+                else { el.removeAttribute('role'); el.removeAttribute('aria-labelledby'); }
+            });
             // the buttons of the second page are alone there: said in full
             [['#import-url-btn', 'vpn.import', 'home.import'], ['#add-config-btn', 'vpn.add', 'home.add'], ['#export-configs-btn', 'vpn.export', 'home.export']].forEach(([sel, one, many]) => {
                 const x = $(sel + ' span'); if (x) { x.dataset.i18n = on ? many : one; x.textContent = t(x.dataset.i18n); }
@@ -4219,7 +4277,7 @@
             b.tabIndex = a ? 0 : -1;
         });
         $$('.tile-head').forEach(b => {
-            const o = home.open[b.dataset.tile];
+            const o = tileOpen(b.dataset.tile);
             b.setAttribute('aria-expanded', String(o));
             b.parentElement.classList.toggle('folded', !o);
         });
@@ -4249,9 +4307,16 @@
         if (wayMode() === 'fast') who = carrier ? t('home.nowVia', { name: srvTitle(carrier.name) }) + ms(carrier) : '';
         else if (main) who = srvState(main.id).k === 'down' && carrier && carrier !== main ? t('home.replaced', { main: srvTitle(main.name), name: srvTitle(carrier.name) })
             : t('home.mainIs', { name: srvTitle(main.name) }) + (srvState(main.id).k === 'down' ? ', ' + srvStateText(srvState(main.id)) : ms(main));
+        const lead = html => { const T = $('#tile-title-active'); if (T) T.innerHTML = html; };
         if (run && multiState.running) {
-            put('active', '', `<b class="${ok ? 'good' : 'bad'}">${escapeHtml(t('home.work', { n: ok, all: all.length }))}</b>${fresh ? escapeHtml(', ' + t('home.notYet', { n: fresh })) : ''}${who ? '<br>' + escapeHtml(who) : ''}`, ok ? 'ok' : 'down');
-        } else put('active', '', escapeHtml(t('home.vpnOff')), 'down');
+            lead(`<span class="${ok ? 'good' : 'bad'}">${escapeHtml(t('home.work', { n: ok, all: all.length }))}</span>${fresh ? escapeHtml(', ' + t('home.notYet', { n: fresh })) : ''}`);
+            put('active', '', escapeHtml(who), ok ? 'ok' : 'down');
+        } else {
+            lead(escapeHtml(t('home.vpnOff')));
+            put('active', '', '', 'down');
+        }
+        // the tab above already says "Active connections"; for a screen reader the button says it itself
+        $('.tile-head[data-tile="active"]')?.setAttribute('aria-label', [t('multi.tileTitle'), $('#tile-title-active')?.textContent, $('#tile-sum-active')?.textContent].filter(Boolean).join('. '));
         const val = id => $(id)?.textContent || '—';
         put('system', '', escapeHtml(t('home.systemSum', { cpu: val('#cpu-value'), mem: val('#memory-value'), disk: val('#disk-value') })), '');
         const segs = cachedSegmentsData?.segments || [];
@@ -4260,7 +4325,16 @@
     }
 
     function initHome() {
-        const go = page => { home.page = page; homeSave(); homeLayout(); };
+        // the tabs stay where they are on the screen: a short page after a long one must not pull them down
+        const go = page => {
+            const y = window.scrollY, block = $('#home-block');
+            home.page = page; homeSave();
+            block.style.minHeight = '';
+            homeLayout();
+            const lack = y + window.innerHeight - document.documentElement.scrollHeight;
+            if (lack > 0) block.style.minHeight = `${block.offsetHeight + lack}px`;
+            window.scrollTo({ top: y, behavior: 'instant' });
+        };
         const tabs = [...$$('.home-tabs [data-home]')];
         tabs.forEach((b, i) => {
             b.addEventListener('click', () => go(b.dataset.home));
@@ -4270,7 +4344,11 @@
                 const n = tabs[(i + 1) % 2]; n.focus(); go(n.dataset.home);
             });
         });
-        $$('.tile-head').forEach(b => b.addEventListener('click', () => { home.open[b.dataset.tile] = !home.open[b.dataset.tile]; homeSave(); homeLayout(); }));
+        $$('.tile-head').forEach(b => b.addEventListener('click', () => {
+            const k = b.dataset.tile, o = tileOpen(k);
+            if (k === 'nets') homePeekNets = false;
+            home.open[k] = !o; homeSave(); homeLayout();
+        }));
         $('#home-single')?.addEventListener('click', () => multiSwitchMode('single'));
         $('#multi-sort')?.addEventListener('change', e => { home.sort = e.target.value; homeSave(); renderMultiUI(); });
         $('#multi-iv-help')?.addEventListener('click', e => helpPop(e.currentTarget, t('multi.ivBefore'), `<p>${escapeHtml(t('multi.ivHint'))}</p>`));
@@ -4326,10 +4404,11 @@
         return parts.filter(Boolean).join(' · ');
     }
 
-    // B68, "All servers": the tick, the name, what the server does now, "Change"
+    // B68, "All servers": the tick, the name, what the server does now, "Edit" and "Delete"
     function renderHomeServer(config, isFromSubscription) {
         const id = String(config.id), eff = multiEffectiveById(id), sel = multiIsSelected(config), sites = isReserved(id) || !!(multiState.domainServers || {})[id];
         const badge = (cls, key) => `<span class="multi-badge ${cls}">${escapeHtml(t(key))}</span>`;
+        const blocked = multiBlocked(config) ? `<span class="multi-skipped">${escapeHtml(t('multi.wgDisabled'))}</span>` : '';
         const role = !!eff !== sel && multiState.draft ? badge('pending', sel ? 'multi.pendingAdd' : 'multi.pendingRemove')
             : eff && wayMode() === 'main' && id === String(multiState.primary) ? badge('main', 'multi.statusMain')
             : eff && wayMode() === 'main' ? badge('reserve', 'multi.statusReserve')
@@ -4339,10 +4418,14 @@
                 ${renderMultiCheck(config)}
                 <div class="config-info">
                     <div class="config-name">${escapeHtml(srvTitle(config.name))}</div>
-                    <div class="config-server">${escapeHtml([serverKind(config), `${config.server}:${config.server_port}`].filter(Boolean).join(' · '))} ${multiSkippedTag(id)}</div>
+                    <div class="config-server">${escapeHtml([serverKind(config), `${config.server}:${config.server_port}`].filter(Boolean).join(' · '))} ${blocked || multiSkippedTag(id)}</div>
                 </div>
                 ${role}
-                <button type="button" class="btn btn-secondary" data-action="edit" aria-label="${escapeHtml(`${t('lt.change')}: ${srvTitle(config.name)}`)}">${escapeHtml(t('lt.change'))}</button>
+                ${eff?.carrying && multiState.running ? `<span class="multi-slot multi-traffic"><span class="multi-carry-dot"></span>${t('multi.carrying')}</span>` : ''}
+                <div class="home-server-actions">
+                    ${[['edit', 'home.edit'], ['delete', 'vpn.delete']].map(([act, text]) =>
+                        `<button type="button" class="btn btn-secondary" data-action="${act}" aria-label="${escapeHtml(`${t(text)}: ${srvTitle(config.name)}`)}">${escapeHtml(t(text))}</button>`).join('')}
+                </div>
             </div>`;
     }
 
@@ -4675,7 +4758,8 @@
         $('#config-delete-btn')?.classList.toggle('hidden', !config);
         
         if (config) {
-            title.textContent = t('configModal.titleEdit');
+            title.dataset.i18n = 'configModal.titleEdit';   // by the key: the page is translated again when a window opens
+            title.textContent = t(title.dataset.i18n);
             $('#config-id').value = config.id;
             $('#config-name').value = config.name;
             $('#config-protocol').value = config.protocol || 'shadowsocks';
@@ -4763,7 +4847,8 @@
                 $('#hy2-obfs-password').value = config.obfs_password || '';
             }
         } else {
-            title.textContent = t('configModal.addTitle');
+            title.dataset.i18n = 'configModal.titleAdd';
+            title.textContent = t(title.dataset.i18n);
             $('#config-id').value = '';
             $('#config-protocol').value = 'shadowsocks';
             $('#config-ipv6').checked = false; // IPv6 disabled by default
@@ -5091,7 +5176,7 @@
         }
         if (multiBlocked(config)) {
             return `
-                <label class="multi-check disabled" data-action="multi-blocked" title="${escapeHtml(t('multi.wgDisabled'))}">
+                <label class="multi-check disabled" data-action="multi-blocked">
                     <input type="checkbox" disabled aria-label="${escapeHtml(t('multi.wgDisabled'))}">
                     <span class="multi-check-box"></span>
                 </label>`;
@@ -5239,6 +5324,7 @@
         multiState.limit = parseInt(data.limit, 10) || 64;
         multiState.tolerance = parseInt(data.tolerance, 10) || 150;
         multiState.interval = parseInt(data.interval, 10) || 1;
+        multiState.tolSites = !!data.tolerance_sites;    // some sites have a set of servers this threshold is for
         // B67: servers sing-box does not accept, {id: reason}
         multiState.skipped = data.skipped && typeof data.skipped === 'object' ? data.skipped : {};
         multiState.primary = data.primary ? String(data.primary) : '';
@@ -5250,6 +5336,7 @@
         multiState.domainServers = data.domain_servers || {};
         multiState.truncated = parseInt(data.truncated, 10) || 0;
         multiState.running = !!data.running;
+        if (data.off !== undefined) state.vpnOff = !!data.off && !data.running;
         multiState.lastCheck = data.last_check || null;
         multiState.notices = Array.isArray(data.notices) ? data.notices : [];
         if (multiState.mode !== 'multi') multiState.draft = null;
@@ -5389,6 +5476,10 @@
         });
     }
 
+    // B77: the VPN is turned off by the owner: a change is saved and does not turn it on,
+    // the words say so instead of promising a restart
+    const offKey = key => state.vpnOff ? key + 'Off' : key;
+
     async function multiSwitchMode(mode) {
         if (mode === multiState.mode || multiState.switching || multiState.applying) return;
         const nameOf = id => { const c = state.configs.find(x => String(x.id) === String(id)); return c ? srvTitle(c.name) : ''; };
@@ -5396,7 +5487,7 @@
         const text = mode === 'single'
             ? (one ? t('home.askSingle', { name: one }) : t('home.askSingleAny')) + ' ' + t('home.askSingleMore')
             : many > 1 ? t('home.askMulti', { n: many }) : t('home.askMultiFirst', { name: nameOf(state.activeConfig) || t('way.one') });
-        if (!await askConfirm(t(mode === 'single' ? 'home.askSingleTitle' : 'home.askMultiTitle'), text + ' ' + t('home.askRestart'), t('home.askYes'))) return;
+        if (!await askConfirm(t(mode === 'single' ? 'home.askSingleTitle' : 'home.askMultiTitle'), text + ' ' + t(!state.vpnOff ? 'home.askRestart' : mode === 'single' ? 'home.askTurnsOn' : 'home.askStaysOff'), t('home.askYes'))) return;
         if (mode === multiState.mode || multiState.switching || multiState.applying) return;
         if (vpnActionInProgress) {
             showToast(t('info.pleaseWait'), 'warning');
@@ -5409,7 +5500,7 @@
             const data = await multiPost('/mode', { mode });
             multiState.draft = null;
             multiApplyState(data);
-            showToast(t(mode === 'multi' ? 'multi.switchedMulti' : 'multi.switchedSingle'), 'success');
+            showToast(t(mode === 'multi' ? offKey('multi.switchedMulti') : 'multi.switchedSingle'), 'success');
         } catch (e) {
             showToast(multiErrorText(e), 'error');
         } finally {
@@ -5445,7 +5536,7 @@
             multiApplyState(data);
             const left = multiState.effective.filter(e => e.skipped).length;
             if (left) showToast(t('multi.appliedSkipped', { n: left }), 'warning', 8000);
-            else showToast(t('multi.applied'), 'success');
+            else showToast(t(offKey('multi.applied')), 'success');
         } catch (e) {
             showToast(multiErrorText(e), 'error');
         } finally {
@@ -5495,7 +5586,7 @@
         if (loader) loader.classList.remove('hidden');
         try {
             multiApplyState(await multiPost('/strategy', { strategy }));
-            showToast(t('multi.strategySet'), 'success');
+            showToast(t(offKey('multi.strategySet')), 'success');
             // sing-box restarts: which server carries traffic is known a few seconds later
             setTimeout(loadMultiState, 6000);
             setTimeout(loadMultiState, 15000);
@@ -5516,7 +5607,7 @@
         try {
             multiApplyState(await multiPost('/tolerance', { ms }));
             multiState.tolerance = ms;
-            showToast(t('multi.tolSet', { ms }), 'success', 5000);
+            showToast(t(offKey('multi.tolSet'), { ms }), 'success', 5000);
             setTimeout(loadMultiState, 8000);
         } catch (e) {
             showToast(multiErrorText(e), 'error');
@@ -5535,7 +5626,7 @@
         multiState.settingInterval = true;
         try {
             multiApplyState(await multiPost('/interval', { minutes }));
-            showToast(t('multi.ivSet', { every: multiEvery(minutes) }), 'success', 5000);
+            showToast(t(offKey('multi.ivSet'), { every: multiEvery(minutes) }), 'success', 5000);
             setTimeout(loadMultiState, 8000);
         } catch (e) {
             showToast(multiErrorText(e), 'error');
@@ -5545,11 +5636,13 @@
         }
     }
 
-    // "skipped" on the row of a server sing-box does not accept (B67), its words in the hint
+    // "skipped" on the row of a server sing-box does not accept (B67), with its words
     function multiSkippedTag(id) {
         const reason = (multiState.skipped || {})[String(id)];
-        return reason ? `<span class="multi-skipped" title="${escapeHtml(reason)}">${escapeHtml(t('why.skipped'))}</span>` : '';
+        return reason ? `<span class="multi-skipped">${escapeHtml(multiSkippedText(reason))}</span>` : '';
     }
+    // in the row itself: a hint on hover cannot be read on a phone
+    const multiSkippedText = reason => [t('why.skipped'), t('why.skippedSays', { reason: String(reason).replace(/[.\s]+$/, '') }), t('why.skippedBack')].join(' ');
 
     // "check all" goes over every server that runs (B68: the ones for chosen sites too)
     const multiCheckedByAll = id => multiState.checking && !(multiState.skipped || {})[String(id)];
@@ -5664,7 +5757,7 @@
         
         const st = srvState(id);
         let delay = '', why = '';
-        if (skipped) why = `<span title="${escapeHtml(multiState.skipped[id])}">${escapeHtml(t('why.skipped'))}</span>`;
+        if (skipped) why = escapeHtml(multiSkippedText(multiState.skipped[id]));
         else if (live && st.k === 'down' && st.reason) why = escapeHtml(t('why.' + st.reason));
         if (skipped || live) delay = st.k === 'ok' && health !== 'returning' ? `${st.ms} ${t('multi.ms')}` : health === 'returning' ? t('multi.statusReturning') : upFirst(srvStateText(st));
         
@@ -5778,6 +5871,8 @@
         sw.classList.toggle('hidden', on);    // the line above the two pages leads back to one server
         tile.classList.toggle('hidden', !on);
         if (bar) bar.classList.toggle('hidden', !on || !multiState.draft);
+        const note = bar?.querySelector('small');
+        if (note) note.textContent = t(offKey('multi.applyNote'));
         if (!on) return;
         
         // a list open under a finger stays: the regular refresh draws again in 20 seconds
@@ -5870,8 +5965,11 @@
         
         const ssel = $('#multi-sort'); if (ssel && ssel.value !== home.sort) ssel.value = home.sort;
         const strat = $('#multi-strategy');
-        // the threshold is about "the fastest"
-        $('#multi-tolerance')?.classList.toggle('hidden', multiState.strategy !== 'fastest');
+        // the threshold is about "the fastest": the shared one, and the sets of servers of the sites
+        // (they use it with a main server too)
+        const fastOne = multiState.strategy === 'fastest', tolText = $('#multi-tol-text');
+        $('#multi-tolerance')?.classList.toggle('hidden', !fastOne && !multiState.tolSites);
+        if (tolText) tolText.textContent = t(fastOne ? 'multi.tolBefore' : 'multi.tolBeforeSites');
         if (strat) {
             strat.querySelectorAll('[data-multi-strategy]').forEach(b => {
                 const active = b.dataset.multiStrategy === multiState.strategy;
@@ -6135,7 +6233,32 @@
         }
     }
     
+    // "Turn VPN on" with several servers: the whole group as it was, not the last server alone
+    async function startMulti() {
+        if (vpnActionInProgress) { showToast(t('info.pleaseWait'), 'warning'); return; }
+        vpnActionInProgress = true;
+        showToast(t('info.startingVpn'), 'info');
+        try {
+            const data = await multiPost('/start');
+            multiApplyState(data);
+            const gone = data.start_missing || 0, unfit = multiState.members.filter(id => multiState.skipped[id]).length;
+            if (gone) showToast(t('multi.startMissing', { n: gone }), 'warning', 8000);
+            if (unfit) showToast(t('multi.startSkipped', { n: unfit }), 'warning', 8000);
+            if (!gone && !unfit) showToast(t('messages.vpnActivated'), 'success');
+        } catch (e) {
+            showToast(multiErrorText(e), 'error', 8000);
+            loadMultiState();
+        } finally {
+            vpnActionInProgress = false;
+            await loadStatus();
+            renderMultiUI();
+        }
+    }
+
     async function startVpn() {
+        await loadMultiState();    // the mode may have been changed on another device
+        if (multiOn()) return startMulti();
+
         // Try to use last active configuration from state
         const lastConfig = state.lastActiveConfig || state.activeConfig;
         
@@ -6976,7 +7099,7 @@
         switchTab('vpn');
         const tile = $('#routing-tile');
         if (!tile || tile.classList.contains('hidden')) return;
-        if (multiOn()) { home.page = 'active'; home.open.nets = true; homeSave(); homeLayout(); }
+        if (multiOn()) { homePeekNets = true; homeLayout(); }
         else if (!tile.classList.contains('expanded')) toggleRoutingTile();
         tile.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -7177,7 +7300,7 @@
         sel.value = ltm.flag;
     }
 
-    const ltmText = s => `<span class="ltm-text"><span class="ltm-name">${escapeHtml(srvTitle(s.name))}</span><span class="ltm-sub">${escapeHtml([s.sub, serverKind(s), srvStateText(srvState(s.id))].filter(Boolean).join(' · '))}</span></span>`;
+    const ltmText = s => `<span class="ltm-text"><span class="ltm-name">${escapeHtml(srvTitle(s.name))}${isForSites(s.id) ? `<span class="ltm-tag">${escapeHtml(t('role.reservedShort'))}</span>` : ''}</span><span class="ltm-sub">${escapeHtml([s.sub, serverKind(s), srvStateText(srvState(s.id))].filter(Boolean).join(' · '))}</span></span>`;
 
     // the ticked servers as the router stores them; a set nobody touched stays as it is written
     // (with servers a subscription has dropped, and the named groups of 3.1.0–3.1.2)
@@ -7269,9 +7392,13 @@
         const found = ltm.items.filter(i => !ltm.order.includes(i.s.id)
             && (!q || i.text.includes(q))
             && (!ltm.flag || (ltm.flag === '-' ? !i.flags.length : i.flags.includes(ltm.flag)))).map(i => i.s);
-        const shown = found.slice(0, LTM_FOUND + ltm.more);
-        box.innerHTML = shown.map(s => `<label class="ltm-item"><input type="checkbox" value="${escapeHtml(s.id)}">${ltmText(s)}</label>`).join('')
-            + (shown.length < found.length ? `<button type="button" class="lt-link" data-ltm-more>${escapeHtml(t('more', { n: found.length - shown.length }))}</button>` : '')
+        // the servers kept for sites come first and are never cut (owner, 26.10)
+        const sites = found.filter(s => isForSites(s.id)), rest = found.filter(s => !isForSites(s.id));
+        const shown = rest.slice(0, LTM_FOUND + ltm.more);
+        const item = s => `<label class="ltm-item"><input type="checkbox" value="${escapeHtml(s.id)}">${ltmText(s)}</label>`;
+        box.innerHTML = (sites.length ? `<h4>${escapeHtml(t('role.sep'))}</h4>${sites.map(item).join('')}${rest.length ? `<h4>${escapeHtml(t('dlg.others'))}</h4>` : ''}` : '')
+            + shown.map(item).join('')
+            + (shown.length < rest.length ? `<button type="button" class="lt-link" data-ltm-more>${escapeHtml(t('more', { n: rest.length - shown.length }))}</button>` : '')
             || `<div class="lt-empty">${escapeHtml(t('lt.empty'))}</div>`;
     }
 
@@ -7659,12 +7786,30 @@
                 box.innerHTML = escapeHtml(tn('lt.barMixed', list.length)) + ltWaysHtml(list, 6);
             }
         }
-        const n = { off: sel.filter(e => e.on).length, on: sel.filter(e => !e.on).length, delete: sel.filter(e => e.src !== 'cloud').length, via: viaOn ? sel.length : 0 };
+        const n = { off: sel.filter(e => e.on).length, on: sel.filter(e => !e.on).length, delete: sel.filter(e => e.src !== 'cloud').length, via: viaOn ? sel.length : 0, reset: sel.filter(ltTouched).length };
         bar.querySelectorAll('[data-lt-bulk]').forEach(b => {
             const k = b.dataset.ltBulk;
             if (k in n) b.classList.toggle('hidden', !n[k]);
             const c = b.querySelector('.lt-n'); if (c) c.textContent = `(${n[k]})`;
         });
+    }
+
+    // changed by the owner: not used, or sent through servers of its own
+    const ltTouched = e => !e.on || (ltViaAllowed() && !!e.via);
+
+    // Back to the default in one go: in use, the common way
+    async function ltReset(entries) {
+        const list = entries.filter(ltTouched);
+        if (!list.length || !confirm(t('lt.resetConfirm', { n: tn('lt.n', list.length) }))) return;
+        const off = list.filter(e => !e.on), own = ltViaAllowed() ? list.filter(e => e.via) : [];
+        const values = l => [...new Set(l.map(e => e.v))];
+        off.forEach(e => { e.on = true; });
+        own.forEach(e => { e.via = ''; e.mode = 'fallback'; lt.via[e.v] = ''; delete lt.mode[e.v]; });
+        ltClearSel();
+        try {
+            if (own.length) await ltPost('via', { values: values(own), server: '', mode: 'fallback' });
+            if (off.length) await ltPost('set', { values: values(off), on: true });
+        } catch (e) { ltErr(e); loadListTable(true); }
     }
 
     function ltSelected() {
@@ -7829,6 +7974,7 @@
             if (what === 'clear') { ltClearSel(); return; }
             const sel = ltSelected();
             if (what === 'on' || what === 'off') { await ltSwitch(sel, what === 'on'); ltClearSel(); return; }
+            if (what === 'reset') { await ltReset(sel); return; }
             if (what === 'via') { ltOpenMulti(sel, ltNameOf(sel)); return; }
             if (what === 'delete') {
                 const own = sel.filter(e => e.src !== 'cloud');
@@ -8314,7 +8460,7 @@
     async function toggleVerboseLog() {
         const btn = $('#btn-verbose-log');
         const enable = btn?.dataset.active !== '1';
-        if (!confirm(t('settings.verboseConfirm'))) return;
+        if (!state.vpnOff && !confirm(t('settings.verboseConfirm'))) return;
         if (btn) btn.disabled = true;
         try {
             const data = await api('/settings.cgi/verbose-log', {
@@ -9165,6 +9311,8 @@
                 refreshSegmentsCache();
             });
         }
+        
+        $('#routing-refresh-in')?.addEventListener('click', e => { e.stopPropagation(); refreshSegmentsCache(); });
         
         // Recalculate overflow on resize
         window.addEventListener('resize', debounce(checkHeaderOverflow, 150));
@@ -11721,11 +11869,8 @@
     }
     
     async function refreshSegmentsCache() {
-        const btn = $('#routing-refresh-btn');
-        if (btn) {
-            btn.disabled = true;
-            btn.classList.add('loading');
-        }
+        const btns = [$('#routing-refresh-btn'), $('#routing-refresh-in')].filter(Boolean);
+        btns.forEach(b => { b.disabled = true; b.classList.add('loading'); });
         
         try {
             await api('/segments.cgi?action=refresh');
@@ -11736,10 +11881,7 @@
             console.error('Failed to refresh segments:', error);
             showToast(t('errors.segmentsUpdate'), 'error');
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.classList.remove('loading');
-            }
+            btns.forEach(b => { b.disabled = false; b.classList.remove('loading'); });
         }
     }
 
@@ -12956,7 +13098,8 @@
             }
         } catch (e) {
             console.warn('failover check failed', e);
-            toast(tr('failover.toastError', 'Check failed: ') + (e && e.message ? e.message : ''), 'error');
+            if (e && e.message === 'HTTP 409') toast(tr('errors.vpnIsOff', 'The VPN is off. Turn it on first'), 'warning');
+            else toast(tr('failover.toastError', 'Check failed: ') + (e && e.message ? e.message : ''), 'error');
         } finally {
             if (btn) {
                 btn.disabled = false;

@@ -25,6 +25,12 @@ SINGBOX_CONFIG="/opt/etc/sing-box/config.json"
 PIDFILE="/opt/var/run/sing-box.pid"
 WRAPPER_PIDFILE="/opt/var/run/sing-box-wrapper.pid"
 STOP_FLAG="/opt/var/run/sing-box.stopped"
+# B77: the owner turned the VPN off. Only the panel's "Turn VPN off" makes this file and only
+# an explicit turning on removes it (vpn_owner_off / vpn_owner_on in common.sh). While it is
+# there nothing starts sing-box: not a reboot, an update, a refresh of a subscription or a
+# saved setting. STOP_FLAG above is another thing: every stop sets it, a restart too.
+# By hand: rm this file, then start
+OWNER_OFF_FLAG="/opt/etc/vpn-manager/vpn-off"
 DESC="Sing-box proxy"
 RESTART_DELAY=5
 VPN_MANAGER_HOME="/opt/etc/vpn-manager"
@@ -179,6 +185,13 @@ start() {
         ensure_cron_jobs
     fi
     
+    # B77: every start and restart comes through here
+    if [ -f "$OWNER_OFF_FLAG" ]; then
+        log_boot "VPN is turned off by the owner, not starting"
+        echo "$DESC: VPN is turned off in the panel, not starting (flag: $OWNER_OFF_FLAG)"
+        return 0
+    fi
+    
     # Check if wrapper is already running
     if [ -f "$WRAPPER_PIDFILE" ]; then
         WRAPPER_PID=$(cat "$WRAPPER_PIDFILE")
@@ -221,8 +234,9 @@ start() {
         
         # Main loop with auto-restart
         while true; do
-            # Check stop flag before start
-            if [ -f "$STOP_FLAG" ]; then
+            # Check stop flag before start (the owner's one too: "off" pressed while this
+            # start was on its way)
+            if [ -f "$STOP_FLAG" ] || [ -f "$OWNER_OFF_FLAG" ]; then
                 log_boot "Stop flag found, exiting wrapper"
                 rm -f "$PIDFILE" "$WRAPPER_PIDFILE"
                 exit 0
