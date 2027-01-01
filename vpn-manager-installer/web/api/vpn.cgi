@@ -11,6 +11,9 @@ if ! validate_session; then
     exit 0
 fi
 
+# "Off" was pressed while this request was turning the VPN on: the later word wins (B77)
+answer_off() { json_success '{"message":"VPN is off","status":"stopped"}'; }
+
 # Create configs directory if not exists
 mkdir -p "$VPN_CONFIGS_DIR" 2>/dev/null
 
@@ -453,7 +456,7 @@ case "$REQUEST_METHOD" in
                     json_success "{\"message\":\"VPN stopped\",\"status\":\"stopped\"}"
                     ;;
                 start)
-                    vpn_owner_on
+                    vpn_owner_on || { answer_off; exit 0; }
                     # Check if already running
                     if check_singbox_running; then
                         json_success "{\"message\":\"VPN already running\",\"status\":\"running\"}"
@@ -473,6 +476,7 @@ case "$REQUEST_METHOD" in
                     WAIT_COUNT=0
                     while [ $WAIT_COUNT -lt 5 ]; do
                         sleep 1
+                        vpn_is_off && { answer_off; exit 0; }
                         if check_singbox_running; then
                             log_action "VPN_STARTED" ""
                             json_success "{\"message\":\"VPN started\",\"status\":\"running\"}"
@@ -499,6 +503,7 @@ case "$REQUEST_METHOD" in
                     WAIT_COUNT=0
                     while [ $WAIT_COUNT -lt 10 ]; do
                         sleep 1
+                        vpn_is_off && { answer_off; exit 0; }
                         if check_singbox_running; then
                             log_action "VPN_RESTARTED" ""
                             json_success "{\"message\":\"VPN restarted\",\"status\":\"running\"}"
@@ -604,7 +609,9 @@ case "$REQUEST_METHOD" in
                         SKIP_WARMUP=1 "$SINGBOX_RULES_INIT" start 0 >/dev/null 2>&1
                         
                         # Check status
-                        if vpn_wait_up; then
+                        vpn_wait_up; UP=$?
+                        vpn_is_off && { answer_off; exit 0; }
+                        if [ $UP -eq 0 ]; then
                             # Start lists update (if first run) and warmup in background
                             # Use dig with the dnsmasq port, as nslookup doesn't support port
                             ( dig @127.0.0.1 -p $(dnsmasq_port) youtube.com +short +time=2 >/dev/null 2>&1; \
@@ -659,12 +666,13 @@ case "$REQUEST_METHOD" in
                     
                 start)
                     # Start VPN
-                    vpn_owner_on
+                    vpn_owner_on || { answer_off; exit 0; }
                     "$SINGBOX_INIT" start 0 >/dev/null 2>&1
                     sleep 1
                     # Apply iptables rules
                     "$SINGBOX_RULES_INIT" start 0 >/dev/null 2>&1
                     sleep 1
+                    vpn_is_off && { answer_off; exit 0; }
                     
                     if check_ss_running; then
                         log_action "VPN_STARTED" ""

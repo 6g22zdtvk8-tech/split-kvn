@@ -91,11 +91,25 @@ AUTOSTART_FLAG="$VPN_MANAGER_HOME/autostart-enabled"
 # on the drive (it has to outlive a reboot). S99sing-box and S98singbox-rules start nothing
 # while it is there, so every background start is stopped in one place. Only the owner's own
 # "off" makes it: no stop of ours (restart, update, crash, restore) may, or the VPN would stay
-# down for somebody who never turned it off. Written only when something changes
+# down for somebody who never turned it off. Written once per press
 VPN_OFF_FLAG="$VPN_MANAGER_HOME/vpn-off"
 vpn_is_off() { [ -f "$VPN_OFF_FLAG" ]; }
-vpn_owner_off() { [ -f "$VPN_OFF_FLAG" ] || : > "$VPN_OFF_FLAG"; }
-vpn_owner_on() { [ ! -f "$VPN_OFF_FLAG" ] || rm -f "$VPN_OFF_FLAG"; }
+# Every "off" has a mark of its own. Turning on takes seconds (the config is built first), and
+# "off" may be pressed meanwhile: the later word wins. So a request remembers the mark it began
+# with and removes only that one; 1 — a newer "off" is there, the VPN stays off
+vpn_off_mark() {
+    local m=""
+    [ -f "$VPN_OFF_FLAG" ] || { echo none; return; }
+    read -r m < "$VPN_OFF_FLAG" 2>/dev/null
+    echo "off $m"
+}
+VPN_OFF_SEEN=$(vpn_off_mark)
+vpn_owner_off() { echo "$(date +%s) $$" > "$VPN_OFF_FLAG"; }
+vpn_owner_on() {
+    [ -f "$VPN_OFF_FLAG" ] || return 0
+    [ "$(vpn_off_mark)" = "$VPN_OFF_SEEN" ] || return 1
+    rm -f "$VPN_OFF_FLAG"
+}
 
 # ============================================
 # Router network auto-detection
@@ -875,6 +889,7 @@ _multi_default_main() {
 vpn_wait_up() {
     local i=0
     while [ $i -lt 20 ]; do
+        vpn_is_off && return 0    # turned off meanwhile: not a failure
         check_ss_running && return 0
         sleep 1; i=$((i + 1))
     done

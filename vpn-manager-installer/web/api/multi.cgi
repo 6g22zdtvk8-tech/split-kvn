@@ -98,7 +98,7 @@ case "$REQUEST_METHOD" in
                 vpn_owner_on
                 multi_restart_vpn || { json_error "multi.errors.start" 500; exit 0; }
                 multi_prune_missing >/dev/null 2>&1
-                log_action "VPN_STARTED" "Several connections, servers missing: ${GONE:-0}"
+                vpn_is_off || log_action "VPN_STARTED" "Several connections, servers missing: ${GONE:-0}"
                 json_success "$(multi_status_json | jq -c --argjson n "${GONE:-0}" '. + {start_missing: $n}')"
                 ;;
 

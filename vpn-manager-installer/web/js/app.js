@@ -222,8 +222,8 @@
             'home.all': "All servers",
             'home.vpnOn': "VPN works",
             'home.vpnOff': "VPN is off",
-            'home.vpnOffText': "All traffic goes direct, without VPN",
-            'home.stopText': "Turns off all servers and the rules for sites. All traffic will go direct.",
+            'home.vpnOffText': "The internet works directly, without VPN.",
+            'home.stopText': "Turns off all servers and the rules for sites. The internet will work directly.",
             'home.startText': "Turns on the servers and the rules for sites.",
             'home.work': "Working: {n} of {all}",
             'home.notYet': "not checked yet: {n}",
@@ -260,6 +260,28 @@
             'home.subRefresh': "Update the list of servers",
             'home.subRefreshShort': "Update",
             'home.edit': "Edit",
+            'sitesPop.title': "Sites that go through “{name}”",
+            'sitesPop.count': "{n} in all. Tap a group to see its sites.",
+            'sitesPop.show': "Show the sites that go through {name}",
+            'sitesPop.forN': "For sites: {n}",
+            'sitesPop.mine': "My own",
+            'sitesPop.gone': "Not in the list now",
+            'sitesPop.whole': "the whole group, {n}",
+            'sitesPop.part': "entries: {n} of {all}",
+            'sitesPop.reserve': "reserve here: number {i} of {n}",
+            'sitesPop.first': "first here, {n} in the set",
+            'sitesPop.fast': "the fastest of {n} is used",
+            'sitesPop.mixed': "first for some, reserve for others",
+            'sitesPop.goto': "Open in the table",
+            'sitesPop.loading': "Loading…",
+            'sitesPop.noGroups': "The groups could not be read, here is the plain list.",
+            'home.noNetDevices_one': "{n} device with a “SplitKVN …” policy has no internet.",
+            'home.noNetDevices_other': "{n} devices with a “SplitKVN …” policy have no internet.",
+            'home.noNetSome': "Devices with a “SplitKVN …” policy have no internet.",
+            'home.willNoNet_one': "{n} device with a “SplitKVN …” policy will have no internet.",
+            'home.willNoNet_other': "{n} devices with a “SplitKVN …” policy will have no internet.",
+            'home.willNoNetSome': "Devices with a “SplitKVN …” policy will have no internet.",
+            'info.startCancelled': "The VPN was turned off while it was starting. It stays off.",
             'multi.tolBeforeSites': "For sites with servers of their own: switch to another one when it is faster by",
             'why.skippedSays': "The reason: {reason}.",
             'why.skippedBack': "It comes back by itself once the settings are fixed.",
@@ -341,7 +363,6 @@
             'role.sep': "Only for the sites you chose",
             'role.sepHint': "Choose sites",
             'role.domainsN': "sites: {n}",
-            'role.domainsTitle': 'Goes through this server:',
             'role.unassign': "Stop using the server for its sites",
             'role.unassignConfirm': "Take this server away from its sites ({n})?\n\n{list}\n\nThey will go through the other servers chosen for them, or like the rest of the list.",
             'role.unassigned': "Sites that no longer use the server: {n}",
@@ -1203,7 +1224,7 @@
             
             // Stop VPN dialog
             'stopVpn.title': "Turn VPN off?",
-            'stopVpn.message': "All servers and the rules for sites will be turned off. All traffic will go direct, without VPN.",
+            'stopVpn.message': "All servers and the rules for sites will be turned off. The internet will work directly, without VPN.",
             
             // Import
             'import.enterUrl': 'Enter configuration URL',
@@ -1773,8 +1794,8 @@
             'home.all': "Все серверы",
             'home.vpnOn': "VPN работает",
             'home.vpnOff': "VPN выключен",
-            'home.vpnOffText': "Весь трафик идёт напрямую, без VPN",
-            'home.stopText': "Выключит все серверы и правила для сайтов. Весь трафик пойдёт напрямую.",
+            'home.vpnOffText': "Интернет работает напрямую, без VPN.",
+            'home.stopText': "Выключит все серверы и правила для сайтов. Интернет будет работать напрямую.",
             'home.startText': "Включит серверы и правила для сайтов.",
             'home.work': "Работают {n} из {all}",
             'home.notYet': "ещё не проверены: {n}",
@@ -1811,6 +1832,30 @@
             'home.subRefresh': "Обновить список серверов",
             'home.subRefreshShort': "Обновить",
             'home.edit': "Изменить",
+            'sitesPop.title': "Через «{name}» идут сайты",
+            'sitesPop.count': "Всего {n}. Нажмите группу, чтобы увидеть сайты.",
+            'sitesPop.show': "Показать, какие сайты идут через {name}",
+            'sitesPop.forN': "Для сайтов: {n}",
+            'sitesPop.mine': "Свои",
+            'sitesPop.gone': "Сейчас нет в списке",
+            'sitesPop.whole': "вся группа, {n}",
+            'sitesPop.part': "записей: {n} из {all}",
+            'sitesPop.reserve': "здесь запасной: {i}-й из {n}",
+            'sitesPop.first': "здесь первый, всего в наборе {n}",
+            'sitesPop.fast': "работает самый быстрый из {n}",
+            'sitesPop.mixed': "для одних первый, для других запасной",
+            'sitesPop.goto': "Открыть в таблице",
+            'sitesPop.loading': "Загружаю…",
+            'sitesPop.noGroups': "Группы прочитать не удалось, вот простой список.",
+            'home.noNetDevices_one': "Без интернета {n} устройство с политикой «SplitKVN …».",
+            'home.noNetDevices_few': "Без интернета {n} устройства с политикой «SplitKVN …».",
+            'home.noNetDevices_other': "Без интернета {n} устройств с политикой «SplitKVN …».",
+            'home.noNetSome': "Устройства с политикой «SplitKVN …» без интернета.",
+            'home.willNoNet_one': "Без интернета останется {n} устройство с политикой «SplitKVN …».",
+            'home.willNoNet_few': "Без интернета останутся {n} устройства с политикой «SplitKVN …».",
+            'home.willNoNet_other': "Без интернета останутся {n} устройств с политикой «SplitKVN …».",
+            'home.willNoNetSome': "Устройства с политикой «SplitKVN …» останутся без интернета.",
+            'info.startCancelled': "VPN выключили, пока он запускался. Он остаётся выключенным.",
             'multi.tolBeforeSites': "Для сайтов с отдельными серверами: переключаться на другой, если он быстрее на",
             'why.skippedSays': "Причина: {reason}.",
             'why.skippedBack': "Вернётся сам, когда настройки исправят.",
@@ -1892,7 +1937,6 @@
             'role.sep': "Только для выбранных вами сайтов",
             'role.sepHint': "Выбрать сайты",
             'role.domainsN': "сайтов: {n}",
-            'role.domainsTitle': 'Через этот сервер идут:',
             'role.unassign': "Не использовать сервер для его сайтов",
             'role.unassignConfirm': "Убрать этот сервер у сайтов ({n})?\n\n{list}\n\nОни пойдут через другие выбранные для них серверы или как остальные сайты списка.",
             'role.unassigned': "Сайтов, которые больше не идут через сервер: {n}",
@@ -3035,7 +3079,7 @@
             'port8388.confirmClose': 'Порт 8388 уже открыт.\n\nЗакрыть? VPN-сервер станет недоступен из интернета.',
             'port8388.confirmOpen': 'Открыть порт 8388 для VPN-сервера?\n\nК роутеру как к VPN-серверу можно будет подключаться из интернета.',
             'stopVpn.title': "Выключить VPN?",
-            'stopVpn.message': "Выключатся все серверы и правила для сайтов. Весь трафик пойдёт напрямую, без VPN.",
+            'stopVpn.message': "Выключатся все серверы и правила для сайтов. Интернет будет работать напрямую, без VPN.",
             'import.enterUrl': 'Введите ссылку на конфигурацию',
             'import.pasteConfig': 'Вставьте содержимое файла конфигурации',
             'import.awgNotSupported': '⚠️ AmneziaWG временно не поддерживается из-за ошибки в sing-box-extended. Используйте обычный WireGuard или другие протоколы.',
@@ -3720,6 +3764,7 @@
         // Load tab data if needed
         switch (tabName) {
             case 'vpn':
+                state.policyDevices = undefined;    // may have changed on the tab of the policies
                 loadConfigs();
                 if (window.VPNFailover?.reload) window.VPNFailover.reload();
                 loadMultiState();
@@ -4296,8 +4341,9 @@
         if (st) {
             put('status', t(run ? 'home.vpnOn' : 'home.vpnOff'), escapeHtml(run
                 ? [durText(st.vpn?.uptime || 0, 2), tr ? `↓ ${sizeText(tr.download)}` : '', tr ? `↑ ${sizeText(tr.upload)}` : ''].filter(Boolean).join(' · ')
-                : t('home.vpnOffText')), run ? 'ok' : 'down');
-            const x = $('#tile-power-text'); if (x) x.textContent = t(run ? 'home.stopText' : 'home.startText');
+                : t('home.vpnOffText') + noNetText(true)), run ? 'ok' : 'down');
+            const x = $('#tile-power-text'); if (x) x.textContent = run ? t('home.stopText') + noNetText(false) : t('home.startText');
+            if (state.policyDevices === undefined && !policyDevicesAsk) loadPolicyDevices().then(homeSummary);
         }
         // the servers of the group; the ones for chosen sites are counted apart below
         const all = multiState.effective, by = k => all.filter(e => srvState(e.id).k === k).length;
@@ -4412,7 +4458,9 @@
         const role = !!eff !== sel && multiState.draft ? badge('pending', sel ? 'multi.pendingAdd' : 'multi.pendingRemove')
             : eff && wayMode() === 'main' && id === String(multiState.primary) ? badge('main', 'multi.statusMain')
             : eff && wayMode() === 'main' ? badge('reserve', 'multi.statusReserve')
-            : !eff && sites ? badge('reserved-role', 'role.reservedShort') : '';
+            : !eff && sites && !sitesCount(id) ? badge('reserved-role', 'role.reservedShort') : '';
+        // which sites: a tap opens the same window as in "Active connections"
+        const chip = sitesCount(id) ? sitesChip(id, srvTitle(config.name), t(eff ? 'role.domainsN' : 'sitesPop.forN', { n: sitesCount(id) })) : '';
         return `
             <div class="config-item home-server ${isFromSubscription ? 'from-subscription' : ''}" data-id="${escapeHtml(id)}">
                 ${renderMultiCheck(config)}
@@ -4421,6 +4469,7 @@
                     <div class="config-server">${escapeHtml([serverKind(config), `${config.server}:${config.server_port}`].filter(Boolean).join(' · '))} ${blocked || multiSkippedTag(id)}</div>
                 </div>
                 ${role}
+                ${chip}
                 ${eff?.carrying && multiState.running ? `<span class="multi-slot multi-traffic"><span class="multi-carry-dot"></span>${t('multi.carrying')}</span>` : ''}
                 <div class="home-server-actions">
                     ${[['edit', 'home.edit'], ['delete', 'vpn.delete']].map(([act, text]) =>
@@ -5014,7 +5063,9 @@
         try {
             const response = await api(`/vpn.cgi/${id}/activate`, { method: 'POST' });
             
-            if (response.success) {
+            if (response.success && response.data?.status === 'stopped') {
+                showToast(t('info.startCancelled'), 'info', 6000);
+            } else if (response.success) {
                 showToast(t('messages.vpnActivated'), 'success');
                 // Update state and UI
                 state.activeConfig = id;
@@ -5346,25 +5397,163 @@
         if (state.configs.length > 0) renderConfigs();
     }
     
-    // Which domains of the table go through a server: a small list under the chip
-    function multiDomainsPopover(e, id) {
-        e.stopPropagation();
-        document.getElementById('multi-domains-pop')?.remove();
+    // ---- Which sites go through a server (B78): the groups first, the sites inside them ----
+    // One window for both marks: "sites: N" in "Active connections" and in "All servers"
+    const sitesCount = id => ((multiState.domainServers || {})[String(id)] || []).length;
+    const sitesChip = (id, name, text) => `<button type="button" class="multi-domains" data-multi-domains="${escapeHtml(id)}" aria-haspopup="dialog" aria-label="${escapeHtml(`${text}. ${t('sitesPop.show', { name })}`)}">${escapeHtml(text)}</button>`;
+
+    // what the server is for an entry: {k: 'reserve' | 'first' | 'fast' | '', i, n}
+    function sitesRank(via, id, groups) {
+        if (via.startsWith('g:')) { const n = (groups[via.slice(2)] || []).length; return n > 1 ? { k: 'fast', n } : { k: '' }; }
+        const ids = ltViaIds(via), i = ids.indexOf(id) + 1, n = ids.length;
+        if (n < 2) return { k: '' };
+        return !ltIsPrio(via) ? { k: 'fast', n } : i > 1 ? { k: 'reserve', i, n } : { k: 'first', n };
+    }
+    const sitesRankText = r => r.k ? t('sitesPop.' + r.k, r) : '';
+
+    // [{key, name, sites: [{v, rank}], all}] in the order of the table
+    function sitesGroups(id, data) {
+        const mine = (multiState.domainServers || {})[id] || [], want = new Set(mine), via = data.via || {}, map = new Map();
+        (data.entries || []).filter(e => e.on).forEach(e => {
+            const g = ltGroupOf(e);
+            if (!map.has(g.key)) map.set(g.key, { key: g.key, name: g.key === 'mine' ? t('sitesPop.mine') : g.name, got: new Set(), every: new Set() });
+            const x = map.get(g.key);
+            x.every.add(e.v);
+            if (want.has(e.v)) x.got.add(e.v);
+        });
+        const known = new Set([...map.values()].flatMap(g => [...g.got])), gone = mine.filter(v => !known.has(v));
+        const at = k => k === 'mine' ? 0 : k.startsWith('ai:') ? 1 + LT_AI.indexOf(k.slice(3)) : k === 'none' ? 99 : 50;
+        const out = [...map.values()].filter(g => g.got.size).sort((a, b) => at(a.key) - at(b.key) || a.name.localeCompare(b.name));
+        if (gone.length) out.push({ key: '', name: t('sitesPop.gone'), got: new Set(gone), every: new Set() });
         // domains first, subnets after: a long list of subnets hid the domains (owner, 27.10)
         const isNet = x => /^[0-9.]+(\/\d+)?$|:/.test(x);
-        const d = [...((multiState.domainServers || {})[id] || [])].sort((a, b) => (isNet(a) - isNet(b)) || a.localeCompare(b));
-        const r = e.currentTarget.getBoundingClientRect();
+        return out.map(g => ({ key: g.key, name: g.name, all: g.every.size,
+            sites: [...g.got].sort((a, b) => (isNet(a) - isNet(b)) || a.localeCompare(b)).map(v => ({ v, rank: sitesRank(via[v] || '', id, data.groups || {}) })) }));
+    }
+
+    function sitesPopClose(focus) {
+        const m = document.getElementById('multi-domains-pop');
+        if (!m) return;
+        const { id, page } = m.dataset;
+        m.remove();
+        $$('[data-multi-domains][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+        // (the lists are drawn again every 20 seconds: the button is found anew)
+        if (focus) $(`${page} [data-multi-domains="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }
+
+    async function sitesPopOpen(btn) {
+        const id = btn.dataset.multiDomains, again = document.getElementById('multi-domains-pop')?.dataset.id === id;
+        sitesPopClose();
+        if (again) return;
+        const cfg = state.configs.find(c => String(c.id) === id), name = srvTitle(cfg?.name || multiEffectiveById(id)?.name || id);
         const m = document.createElement('div');
         m.id = 'multi-domains-pop';
-        m.className = 'multi-limit-menu multi-domains-pop';
-        m.style.top = (window.scrollY + r.bottom + 4) + 'px';
-        m.style.left = '8px';
-        m.innerHTML = `<div class="mdp-title">${escapeHtml(t('role.domainsTitle'))}</div>` + d.map(x => `<div class="mdp-item">${escapeHtml(x)}</div>`).join('');
+        m.className = 'sites-pop';
+        m.dataset.id = id;
+        m.dataset.page = btn.closest('#multi-list') ? '#multi-list' : '.home-server';
+        m.setAttribute('role', 'dialog');
+        m.setAttribute('aria-labelledby', 'sites-pop-title');
+        m.tabIndex = -1;
+        m.innerHTML = `<div class="sites-pop-head"><strong id="sites-pop-title">${escapeHtml(t('sitesPop.title', { name }))}</strong>
+                <button type="button" class="sites-pop-x" aria-label="${escapeHtml(t('confirm.close'))}">✕</button></div>
+            <div class="sites-pop-body">${escapeHtml(t('sitesPop.loading'))}</div>`;
         document.body.appendChild(m);
-        // not over the right edge: on a phone it widened the whole page
-        m.style.left = (window.scrollX + Math.max(8, Math.min(r.left, document.documentElement.clientWidth - m.offsetWidth - 8))) + 'px';
-        document.addEventListener('click', () => m.remove(), { once: true });    // (the click that opened it goes no further)
+        btn.setAttribute('aria-expanded', 'true');
+        // next to the button: under it, or above when there is more room; never off the screen
+        const sy = window.scrollY, r = btn.getBoundingClientRect(), H = window.innerHeight, W = document.documentElement.clientWidth, below = H - r.bottom - 12, above = r.top - 12;
+        const up = below < 260 && above > below, room = Math.max(180, Math.min(up ? above : below, 520));
+        m.style.maxHeight = room + 'px';
+        m.style.left = (window.scrollX + Math.max(8, Math.min(r.left, W - m.offsetWidth - 8))) + 'px';
+        const place = () => { m.style.top = (sy + Math.max(8, up ? r.top - 4 - m.offsetHeight : Math.min(r.bottom + 4, H - 8 - room))) + 'px'; };
+        place();
+        m.querySelector('.sites-pop-x').addEventListener('click', () => sitesPopClose(true));
+        m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); sitesPopClose(true); } });
+        // Tab out of the window closes it
+        m.addEventListener('focusout', e => { if (e.relatedTarget && !m.contains(e.relatedTarget)) sitesPopClose(); });
+        m.focus({ preventScroll: true });
+
+        const body = m.querySelector('.sites-pop-body');
+        let groups;
+        try {
+            const data = await api('/listtable.cgi?set=world');
+            if (!data.success) throw new Error(data.error);
+            groups = sitesGroups(id, data.data);
+        } catch (_) {
+            if (m.isConnected) {
+                body.innerHTML = `<p>${escapeHtml(t('sitesPop.noGroups'))}</p><ul>${((multiState.domainServers || {})[id] || []).map(v => `<li>${escapeHtml(v)}</li>`).join('')}</ul>`;
+                place();
+            }
+            return;
+        }
+        if (!m.isConnected) return;
+        body.innerHTML = `<p>${escapeHtml(t('sitesPop.count', { n: tn('lt.n', sitesCount(id)) }))}</p>` + groups.map((g, i) => {
+            const n = g.sites.length, ranks = new Set(g.sites.map(s => sitesRankText(s.rank))), one = ranks.size === 1;
+            const count = g.key && g.key !== 'mine' && g.key !== 'none' ? (n === g.all ? t('sitesPop.whole', { n: tn('lt.n', n) }) : t('sitesPop.part', { n, all: g.all })) : tn('lt.n', n);
+            const rank = one ? [...ranks][0] : t('sitesPop.mixed');
+            return `<button type="button" class="sites-pop-g" aria-expanded="false" aria-controls="sites-pop-${i}"><span class="lt-fold-arrow" aria-hidden="true"></span>
+                    <span><b>${escapeHtml(g.name)}</b><small>${escapeHtml(count)}</small>${rank ? `<small class="${g.sites.some(s => s.rank.k === 'reserve') ? 'res' : ''}">${escapeHtml(rank)}</small>` : ''}</span></button>
+                <div id="sites-pop-${i}" class="hidden"><ul>${g.sites.map(s => `<li>${escapeHtml(s.v)}${!one && s.rank.k ? `<small>${escapeHtml(sitesRankText(s.rank))}</small>` : ''}</li>`).join('')}</ul>
+                    ${g.key ? `<button type="button" class="lt-link" data-sites-goto="${escapeHtml(g.key)}">${escapeHtml(t('sitesPop.goto'))}</button>` : ''}</div>`;
+        }).join('');
+        body.querySelectorAll('.sites-pop-g').forEach(b => b.addEventListener('click', () => {
+            const open = b.getAttribute('aria-expanded') !== 'true';
+            b.setAttribute('aria-expanded', String(open));
+            b.nextElementSibling.classList.toggle('hidden', !open);
+            place();
+        }));
+        body.querySelectorAll('[data-sites-goto]').forEach(b => b.addEventListener('click', () => { sitesPopClose(); ltGoto(b.dataset.sitesGoto); }));
+        place();
     }
+
+    // one listener for both lists: they are drawn again and again
+    document.addEventListener('click', e => {
+        const b = e.target.closest?.('[data-multi-domains]');
+        if (b) { e.stopPropagation(); e.preventDefault(); sitesPopOpen(b); return; }
+        if (!e.target.closest?.('#multi-domains-pop')) sitesPopClose();
+    }, true);
+
+    // the domain table, with this group open and in sight
+    function ltGoto(key) {
+        if (listBinding[state.listMode] !== 'world') {
+            const mode = LIST_MODES.find(m => listBinding[m] === 'world');
+            if (mode) switchListMode(mode);
+            if (state.listSet !== 'world') return;
+        }
+        lt.goto = key;
+        switchTab('domains');
+        if (state.currentDomainsSubtab !== 'list-table') document.querySelector('.subtab[data-subtab="list-table"]')?.click();
+    }
+    function ltGotoShow() {
+        const key = lt.goto;
+        if (!key || lt.set !== 'world') return;
+        lt.goto = null;
+        lt.query = ''; lt.filter = 'all';
+        const s = $('#lt-search'); if (s) s.value = '';
+        ltFold([key, key.startsWith('ai:') ? LT_AI_ALL : key === 'mine' ? key : LT_REST], true);
+        const row = [...($('#lt-body')?.rows || [])].find(r => r.dataset.g === key);
+        row?.scrollIntoView({ block: 'center' });
+        row?.querySelector('.lt-fold')?.focus({ preventScroll: true });
+    }
+
+    // With the VPN off the connections of the "SplitKVN ..." device policies lead nowhere: such
+    // devices have no internet. undefined — not asked yet, null — unknown
+    // (one question at a time: who asks meanwhile waits for the same answer)
+    let policyDevicesAsk = null;
+    function loadPolicyDevices() {
+        return policyDevicesAsk = policyDevicesAsk || (async () => {
+            try {
+                const r = await api('/devpolicy.cgi?what=devices');
+                state.policyDevices = r.success ? (r.data.segments ? { segments: true } : r.data.devices || 0) : null;
+            } catch (_) { state.policyDevices = null; }
+            policyDevicesAsk = null;
+        })();
+    }
+    // key: home.noNet (now) or home.willNoNet (what "off" will do); '' when nobody is concerned
+    const noNetText = now => {
+        const d = state.policyDevices;
+        if (!d && d !== null) return '';
+        return ' ' + (typeof d === 'number' ? tn(now ? 'home.noNetDevices' : 'home.willNoNet', d) : t(now ? 'home.noNetSome' : 'home.willNoNetSome'));
+    };
 
     // A server chosen only for domains, removed from the list: the domains stop using it
     // (the rest of a "several servers" choice stays; none left — back to automatic)
@@ -5802,9 +5991,9 @@
                     <div class="multi-row-name">${escapeHtml(srvTitle(row.name || id))}</div>
                     <div class="multi-row-sub">
                         <span>${escapeHtml([sub?.name, protocol].filter(Boolean).join(' · '))}</span>
-                        ${(() => { const d = (multiState.domainServers || {})[id] || [];
+                        ${(() => { const n = sitesCount(id);
                             // on the line under the name: next to a long name on a phone it was cut off
-                            return d.length ? `<button type="button" class="multi-domains" data-multi-domains="${escapeHtml(id)}" title="${escapeHtml(d.slice(0, 20).join(', '))}">${t('role.domainsN', { n: d.length })}</button>` : ''; })()}
+                            return n ? sitesChip(id, srvTitle(row.name || id), t('role.domainsN', { n })) : ''; })()}
                         ${row.missing_since ? `<span class="multi-missing" title="${escapeHtml(t('notices.missingTitle'))}">${t('notices.missing', { time: new Date(row.missing_since * 1000).toLocaleString(currentLanguage === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) })}</span>` : ''}
                     </div>
                 </div>
@@ -5931,7 +6120,6 @@
                 switchTab('domains');
                 document.querySelector('.subtab[data-subtab="list-table"]')?.click();
             }));
-            list.querySelectorAll('[data-multi-domains]').forEach(b => b.addEventListener('click', e => multiDomainsPopover(e, b.dataset.multiDomains)));
             list.querySelectorAll('[data-multi-unassign]').forEach(b => b.addEventListener('click', () => multiUnassign(b.dataset.multiUnassign)));
             list.querySelectorAll('select[data-multi-role]').forEach(sel => sel.addEventListener('change', () => {
                 const id = sel.dataset.multiRole, v = sel.value;
@@ -6241,6 +6429,7 @@
         try {
             const data = await multiPost('/start');
             multiApplyState(data);
+            if (data.off && !data.running) { showToast(t('info.startCancelled'), 'info', 6000); return; }
             const gone = data.start_missing || 0, unfit = multiState.members.filter(id => multiState.skipped[id]).length;
             if (gone) showToast(t('multi.startMissing', { n: gone }), 'warning', 8000);
             if (unfit) showToast(t('multi.startSkipped', { n: unfit }), 'warning', 8000);
@@ -6292,7 +6481,11 @@
     
     async function stopVpn() {
         $('#confirm-title').textContent = t('stopVpn.title');
-        $('#confirm-message').textContent = t('stopVpn.message');
+        const say = () => { $('#confirm-message').textContent = t('stopVpn.message') + noNetText(false); };
+        say();
+        // a policy may have been given to a device a minute ago
+        const asked = $('#confirm-title').textContent;
+        loadPolicyDevices().then(() => { if ($('#confirm-title').textContent === asked) say(); });
         
         showModal(elements.confirmModal);
         
@@ -7200,6 +7393,7 @@
             ltStatus(data.data.applying ? t('lt.applying') : '');
             if (data.data.applying) ltPoll();
             renderListTable();
+            ltGotoShow();
             // the note above the table names the server in use: known once the servers are
             if (!quiet) loadMultiState().then(ltLead);
         } catch (e) {

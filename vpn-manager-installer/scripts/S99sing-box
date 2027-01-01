@@ -251,6 +251,9 @@ start() {
             # still tried when there is nothing better
             config_gate
 
+            # The check takes seconds: "off" pressed meanwhile is seen at the top of the loop
+            [ -f "$OWNER_OFF_FLAG" ] && continue
+
             log_boot "Starting sing-box..."
             # Room for open connections: the default 4096 file descriptors ran out on
             # 14.09 (VPN-server clients plus hanging connections), and then every new
@@ -285,6 +288,13 @@ start() {
                 while [ $i -lt 30 ]; do
                     i=$((i + 1))
                     sleep 1
+                    # The owner's "off" that came while sing-box was being launched found
+                    # no process to stop yet
+                    if [ -f "$OWNER_OFF_FLAG" ]; then
+                        log_boot "Turned off while starting, stopping sing-box"
+                        killall sing-box 2>/dev/null
+                        exit 0
+                    fi
                     # Stopped by the user, or this sing-box is gone: nothing to route to
                     [ -f "$STOP_FLAG" ] && exit 0
                     kill -0 $SINGBOX_PID 2>/dev/null || exit 0

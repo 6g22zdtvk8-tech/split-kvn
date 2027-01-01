@@ -187,6 +187,23 @@ cmd_status() {
         '{component: $comp, webui_port: ($wp | tonumber? // 80), policies: .}'
 }
 
+# How many devices get their internet through our policies: with the VPN off these
+# connections lead nowhere and such a device has no internet. Devices set by hand and the ones
+# that take the policy of their segment; segments — whole segments on such a policy
+cmd_devices() {
+    local pol conf show
+    pol=$(curl -s -m 5 "$RCI/show/ip/policy" 2>/dev/null | jq -c '
+        [to_entries[] | select((.value.description? // "") | startswith("SplitKVN ")) | .key]' 2>/dev/null)
+    [ -n "$pol" ] || return 1
+    [ "$pol" = "[]" ] && { echo '{"devices":0,"segments":0}'; return 0; }
+    conf=$(curl -s -m 5 "$RCI/ip/hotspot" 2>/dev/null); show=$(curl -s -m 5 "$RCI/show/ip/hotspot" 2>/dev/null)
+    [ -n "$conf" ] || conf='{}'; [ -n "$show" ] || show='{}'
+    printf '%s\n%s\n' "$conf" "$show" | jq -sc --argjson p "$pol" '
+        def ours: select((.policy? // "") as $x | $p | index($x));
+        {devices: ([.[] | (.host? // [])[] | ours | .mac | ascii_downcase] | unique | length),
+         segments: ([(.[0].policy? // [])[] | ours] | length)}' 2>/dev/null
+}
+
 QUIET=0
 [ "$2" = "--quiet" ] && QUIET=1
 case "$1" in
@@ -194,5 +211,6 @@ case "$1" in
     remove) cmd_remove "$2" ;;
     marks)  cmd_marks ;;
     status) cmd_status ;;
-    *) echo "Usage: $0 {status|apply [policy] [--quiet]|remove policy|marks}"; exit 1 ;;
+    devices) cmd_devices ;;
+    *) echo "Usage: $0 {status|devices|apply [policy] [--quiet]|remove policy|marks}"; exit 1 ;;
 esac

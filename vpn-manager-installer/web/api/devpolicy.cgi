@@ -2,6 +2,7 @@
 # =============================================================================
 # Device policies API (B36)
 #   GET  /api/devpolicy.cgi          status: firmware component, policies, ports
+#   GET  /api/devpolicy.cgi?what=devices   how many devices are on our policies
 #   POST /api/devpolicy.cgi/apply    {"key":"split"}? create or update the firmware connection and
 #                                    policy (one, or all without key)
 #   POST /api/devpolicy.cgi/remove   {"key":"split"} delete the connection and policy from the router
@@ -100,6 +101,12 @@ set_ports() {
 
 case "$REQUEST_METHOD" in
     GET)
+        # the main page: is there anybody left without internet when the VPN is off
+        if [ "$QUERY_STRING" = "what=devices" ]; then
+            N=$("$POLICY_SCRIPT" devices 2>/dev/null)
+            [ -n "$N" ] && json_success "$N" || json_error "Cannot read the devices" 500
+            exit 0
+        fi
         json_success "$(status_json)"
         ;;
     POST)
