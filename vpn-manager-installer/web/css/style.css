@@ -5164,6 +5164,18 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .lt-toolbar #lt-search.lt-search { min-height: 44px; font-size: 0.9375rem; }
 .lt-toolbar .lt-chip { min-height: 40px; padding: 0 0.8rem; }
 #lt-filter-toggle { display: none; }
+.lt-chip[aria-pressed="true"]:not([data-lt-filter="all"])::before { content: "✓ "; }
+.lt-chips-hint { color: #b0b7bf; font-size: 0.8125rem; }
+.lt-toolbar .lt-view { width: auto; flex: 0 0 auto; }
+.lt-view .multi-strategy-btn { min-height: 40px; padding: 0 0.9rem; font-size: 0.8125rem; white-space: nowrap; }
+.lt-toolbar .lt-sort { width: auto; min-height: 44px; max-width: 100%; padding: 0 1.9rem 0 0.7rem; background-color: var(--bg-secondary); border: 1px solid #4a5263; border-radius: var(--radius-md); color: var(--text-primary); font: inherit; font-size: 0.875rem; }
+.lt-sort:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.lt-found { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0 0 0.5rem; font-size: 0.9375rem; }
+.lt-found.hidden { display: none; }
+.lt-bulk-hidden { margin: 0; color: #f0b429; font-size: 0.875rem; }
+.lt-table tr.lt-more td { height: 44px; padding-left: 52px; }
+.lt-empty .lt-link { justify-content: center; margin-left: 0.5rem; }
+.lt-flat .lt-v { padding-left: 0.5rem !important; }
 .lt-chip:focus-visible, .lt-way:focus-visible, .lt-use:focus-visible, .lt-fold:focus-visible, .lt-link:focus-visible, .help-q:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .lt-wrap { border: 1px solid var(--border-color); border-radius: var(--radius-md); overflow-anchor: none; }
 .lt-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; }
@@ -5225,9 +5237,11 @@ select.lt-select { width: auto; flex: 0 0 auto; padding: 0.35rem 0.5rem; backgro
 .lt-bulk-btns .btn { justify-content: center; }
 @media (max-width: 760px) {
     #lt-filter-toggle { display: inline-flex; }
-    .lt-toolbar .lt-search-wrap { flex: 1 1 180px; }
+    .lt-toolbar .lt-search-wrap { flex: 1 1 150px; min-width: 0; }
     .lt-toolbar .btn, .lt-add .btn { padding: 0.5rem 0.85rem; }
     .lt-toolbar .lt-chips:not(.open) { display: none; }
+    .lt-toolbar .lt-view, .lt-toolbar .lt-sort { flex: 1 1 100%; }
+    .lt-table tr.lt-more { display: block; }
     .lt-table, .lt-table thead, .lt-table tbody { display: block; }
     .lt-table tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; }
     .lt-table tr > * { height: auto; }

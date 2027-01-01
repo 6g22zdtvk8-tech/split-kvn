@@ -71,6 +71,22 @@
             'lt.offOnly': "Not used",
             'lt.ownOnly': "With chosen servers",
             'lt.filters': "Filters",
+            'lt.chipsHint': "Several can be on at once.",
+            'lt.onlyDomains': "Domains",
+            'lt.onlySubnets': "Subnets",
+            'lt.order': "Order",
+            'lt.sortName': "Order: by name, A → Z",
+            'lt.sortNameBack': "Order: by name, Z → A",
+            'lt.sortWay': "Order: by what it goes through, A → Z",
+            'lt.sortWayBack': "Order: by what it goes through, Z → A",
+            'lt.view': "View",
+            'lt.viewGroups': "By groups",
+            'lt.viewList': "One list",
+            'lt.found': "{what}. Found: {n} of {all}.",
+            'lt.foundReset': "Show all",
+            'lt.emptyAll': "No entry matches all of it at once: {what}.",
+            'lt.inGroup': "group: {name}",
+            'lt.selHidden': "{n} more selected, but the search or the filters hide them now. The buttons will not change them.",
             'lt.selectAll': "Select everything found",
             'lt.colWay': "Goes through",
             'lt.colUse': "Use",
@@ -1643,6 +1659,22 @@
             'lt.offOnly': "Не используются",
             'lt.ownOnly': "С выбранными серверами",
             'lt.filters': "Фильтры",
+            'lt.chipsHint': "Можно включить несколько сразу.",
+            'lt.onlyDomains': "Домены",
+            'lt.onlySubnets': "Подсети",
+            'lt.order': "Порядок",
+            'lt.sortName': "Порядок: по имени, А → Я",
+            'lt.sortNameBack': "Порядок: по имени, Я → А",
+            'lt.sortWay': "Порядок: по подключению, А → Я",
+            'lt.sortWayBack': "Порядок: по подключению, Я → А",
+            'lt.view': "Вид",
+            'lt.viewGroups': "По группам",
+            'lt.viewList': "Одним списком",
+            'lt.found': "{what}. Найдено: {n} из {all}.",
+            'lt.foundReset': "Показать все",
+            'lt.emptyAll': "Нет записей, которые подходят под всё сразу: {what}.",
+            'lt.inGroup': "группа: {name}",
+            'lt.selHidden': "Выделено ещё {n}, но их скрывают поиск или фильтры. Кнопки их не изменят.",
             'lt.selectAll': "Выделить всё найденное",
             'lt.colWay': "Идёт через",
             'lt.colUse': "Использовать",
@@ -5461,15 +5493,17 @@
         btn.setAttribute('aria-expanded', 'true');
         // next to the button: under it, or above when there is more room; never off the screen
         const sy = window.scrollY, r = btn.getBoundingClientRect(), H = window.innerHeight, W = document.documentElement.clientWidth, below = H - r.bottom - 12, above = r.top - 12;
-        const up = below < 260 && above > below, room = Math.max(180, Math.min(up ? above : below, 520));
+        const low = H < 500, up = !low && below < 260 && above > below, room = low ? H - 16 : Math.max(180, Math.min(up ? above : below, 520)), wide = m.offsetWidth;
+        // a phone on its side: the whole height, next to the button and not over it
         m.style.maxHeight = room + 'px';
-        m.style.left = (window.scrollX + Math.max(8, Math.min(r.left, W - m.offsetWidth - 8))) + 'px';
+        const x = !low ? r.left : W - r.right >= wide + 12 ? r.right + 4 : r.left >= wide + 12 ? r.left - wide - 4 : r.left;
+        m.style.left = (window.scrollX + Math.max(8, Math.min(x, W - wide - 8))) + 'px';
         const place = () => { m.style.top = (sy + Math.max(8, up ? r.top - 4 - m.offsetHeight : Math.min(r.bottom + 4, H - 8 - room))) + 'px'; };
         place();
         m.querySelector('.sites-pop-x').addEventListener('click', () => sitesPopClose(true));
         m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); sitesPopClose(true); } });
-        // Tab out of the window closes it
-        m.addEventListener('focusout', e => { if (e.relatedTarget && !m.contains(e.relatedTarget)) sitesPopClose(); });
+        // Tab out of the window closes it (not a press on its own button: that click closes it itself)
+        m.addEventListener('focusout', e => { if (e.relatedTarget && !m.contains(e.relatedTarget) && e.relatedTarget !== btn) sitesPopClose(); });
         m.focus({ preventScroll: true });
 
         const body = m.querySelector('.sites-pop-body');
@@ -5527,8 +5561,8 @@
         const key = lt.goto;
         if (!key || lt.set !== 'world') return;
         lt.goto = null;
-        lt.query = ''; lt.filter = 'all';
-        const s = $('#lt-search'); if (s) s.value = '';
+        ltShowAll();
+        lt.flat = false;    // the group is what was asked for; the remembered view stays
         ltFold([key, key.startsWith('ai:') ? LT_AI_ALL : key === 'mine' ? key : LT_REST], true);
         const row = [...($('#lt-body')?.rows || [])].find(r => r.dataset.g === key);
         row?.scrollIntoView({ block: 'center' });
@@ -7363,7 +7397,10 @@
     // ============================================
     const lt = {
         entries: [], set: null, loading: false,
-        filter: 'all', query: '',      // all | mine | cloud | off | own (servers of their own)
+        filters: new Set(), query: '', // keys of LT_FILTERS: an entry passes all of them
+        sort: 'name',          // name | way, '-' in front — backwards
+        flat: false,           // B81: one list instead of the groups
+        more: {},              // rows shown beyond the first ones, per group ('' — the one list)
         sel: new Set(), lastKey: null, order: [], pollTimer: null,
         open: {},              // B68: per list set, the keys of the groups the user opened
         foldTmp: new Set(), filterSig: '',   // groups closed by hand while a search or a filter is on
@@ -7422,22 +7459,37 @@
     }
 
     const LT_FILTERS = {
-        all: () => true,
-        mine: e => e.src !== 'cloud',
-        cloud: e => e.src !== 'mine',
-        off: e => !e.on,
-        own: e => !!e.via
+        mine: { name: 'lt.mine', test: e => e.src !== 'cloud' },
+        cloud: { name: 'lt.cloud', test: e => e.src !== 'mine' },
+        domain: { name: 'lt.onlyDomains', test: e => e.kind === 'domain' },
+        subnet: { name: 'lt.onlySubnets', test: e => e.kind === 'subnet' },
+        // rare: no such button while there is nothing of the kind
+        off: { name: 'lt.offOnly', test: e => !e.on, rare: true },
+        own: { name: 'lt.ownOnly', test: e => !!e.via && ltViaAllowed(), rare: true }
     };
-    // domains first, then address ranges, by name: the order inside a group
-    const ltOrder = (a, b) => (a.kind === b.kind ? 0 : a.kind === 'domain' ? -1 : 1) || (a.v < b.v ? -1 : a.v > b.v ? 1 : 0);
-    function ltVisible() {
-        const q = lt.query.trim().toLowerCase(), pass = LT_FILTERS[lt.filter] || LT_FILTERS.all;
+    // The one way to the screen: entries → filters → order → view (renderListTable: groups or one list)
+    const ltVisible = () => lt.entries.filter(ltMatcher(lt.filters)).sort(ltSorter());
+    // domains first, then address ranges, by name; by connection — the unused ones, which go nowhere, last
+    function ltSorter() {
+        const dir = lt.sort.startsWith('-') ? -1 : 1, cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0, text = new Map();
+        const byName = (a, b) => cmp(a.kind, b.kind) || cmp(a.v, b.v);
+        if (!lt.sort.endsWith('way')) return (a, b) => cmp(a.kind, b.kind) || dir * cmp(a.v, b.v);
+        lt.entries.forEach(e => { if (!text.has(e.via)) text.set(e.via, ltWayText(e.via, e.mode)); });
+        return (a, b) => cmp(!a.on, !b.on) || dir * text.get(a.via).localeCompare(text.get(b.via)) || byName(a, b);
+    }
+    function ltMatcher(filters) {
+        const q = lt.query.trim().toLowerCase(), on = [...filters].map(k => LT_FILTERS[k].test), pass = e => on.every(f => f(e));
         // a country finds the sites sent through its servers. Only a country, from its first four
         // letters: servers are called "YouTube" or "GPT" too, and a search for a site is about sites
         const land = q.length < 4 ? null : new Set(lt.servers.filter(s => flagCodes(s.name).some(cc => landWords(cc).some(w => w.startsWith(q)))).map(s => s.id));
         const there = e => !!land?.size && ltViaAllowed() && ltViaIds(e.via).some(id => land.has(id));
-        return lt.entries.filter(e => pass(e) && (!q || [e.v, e.group, e.note, ltGroupOf(e).name].some(x => (x || '').toLowerCase().includes(q)) || there(e)))
-            .sort(ltOrder);
+        return e => pass(e) && (!q || [e.v, e.group, e.note, ltGroupOf(e).name].some(x => (x || '').toLowerCase().includes(q)) || there(e));
+    }
+    // "Mine + Not used + “abc”"
+    const ltWhat = () => [...Object.keys(LT_FILTERS).filter(k => lt.filters.has(k)).map(k => t(LT_FILTERS[k].name)), ...(lt.query.trim() ? [`«${lt.query.trim()}»`] : [])].join(' + ');
+    function ltShowAll() {
+        lt.query = ''; lt.filters.clear();
+        const s = $('#lt-search'); if (s) s.value = '';
     }
 
     // "Connection" applies to the VPN lists (World set); the Russia set goes direct
@@ -7679,7 +7731,7 @@
             e.via = n.via; lt.via[e.v] = n.via;
             e.mode = n.mode; if (n.mode === 'fallback') delete lt.mode[e.v]; else lt.mode[e.v] = n.mode;
         });
-        ltClearSel();
+        ltClearSel(ltm.entries);
         try { await ltPost(action, body); } catch (e) { ltErr(e); loadListTable(true); }
     }
 
@@ -7748,6 +7800,7 @@
     // Only the OPEN groups are remembered: everything is collapsed the first time, and a group
     // that appears later with a list update starts collapsed too.
     const LT_AI_ALL = 'ai:*', LT_REST = 'rest:*';
+    const LT_VIEW_KEY = 'vpn-manager-lt-view', LT_ROWS = 300;
     const LT_OPEN_KEY = 'vpn-manager-lt-open-';
     function ltOpenSet() {
         const set = lt.set || 'world';
@@ -7762,7 +7815,7 @@
         // without the storage the state still lives until the page is reloaded
         try { localStorage.setItem(LT_OPEN_KEY + (lt.set || 'world'), JSON.stringify([...ltOpenSet()])); } catch (_) {}
     }
-    const ltFiltering = () => !!lt.query.trim() || lt.filter !== 'all';
+    const ltFiltering = () => !!lt.query.trim() || lt.filters.size > 0;
     // While a search or a filter is on, every group with a match is open. Closing one then is
     // temporary (foldTmp): the remembered state is not touched and returns with the full list.
     const ltIsOpen = key => ltFiltering() ? !lt.foldTmp.has(key) : ltOpenSet().has(key);
@@ -7842,34 +7895,55 @@
     function renderListTable() {
         const body = $('#lt-body');
         if (!body) return;
+        const viaOn = ltViaAllowed();
+        if (!viaOn) { lt.filters.delete('own'); lt.sort = lt.sort.replace('way', 'name'); }
         const rows = ltVisible();
         // another search or filter: what was closed by hand for the previous one opens again
-        const sig = JSON.stringify([lt.query.trim(), lt.filter]);
-        if (sig !== lt.filterSig) { lt.filterSig = sig; lt.foldTmp.clear(); }
-        const viaOn = ltViaAllowed();
+        const sig = JSON.stringify([lt.query.trim(), [...lt.filters].sort(), lt.flat, lt.set]);
+        if (sig !== lt.filterSig) { lt.filterSig = sig; lt.foldTmp.clear(); lt.more = {}; }
         body.closest('table')?.classList.toggle('no-via', !viaOn);
+        body.closest('table')?.classList.toggle('lt-flat', lt.flat);
+        $('#lt-view')?.setAttribute('aria-label', t('lt.view'));
+        const sort = $('#lt-sort');
+        if (sort) {
+            sort.value = lt.sort;
+            sort.setAttribute('aria-label', t('lt.order'));
+            [...sort.options].forEach(o => { o.hidden = o.disabled = !viaOn && o.value.endsWith('way'); });
+        }
+        $$('#lt-view [data-lt-view]').forEach(b => {
+            const a = (b.dataset.ltView === 'list') === lt.flat;
+            b.classList.toggle('active', a);
+            b.setAttribute('aria-pressed', String(a));
+        });
+        const found = $('#lt-found'), foundText = $('#lt-found-text');
+        found?.classList.toggle('hidden', !ltFiltering());
+        if (foundText) foundText.textContent = ltFiltering() ? t('lt.found', { what: ltWhat(), n: rows.length, all: lt.entries.length }) : '';
         $$('#lt-chips [data-lt-filter]').forEach(b => {
-            const k = b.dataset.ltFilter, n = k === 'off' || k === 'own' ? lt.entries.filter(LT_FILTERS[k]).length : 0;
-            b.classList.toggle('active', k === lt.filter);
-            b.setAttribute('aria-pressed', String(k === lt.filter));
-            // nothing of the kind: no such button (unless it is the one pressed)
-            b.classList.toggle('hidden', (k === 'off' || k === 'own') && k !== lt.filter && (!n || (k === 'own' && !viaOn)));
-            const c = b.querySelector('.lt-chip-n'); if (c) c.textContent = n ? `· ${n}` : '';
+            const k = b.dataset.ltFilter, on = k === 'all' ? !lt.filters.size : lt.filters.has(k);
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+            if (k === 'all') return;
+            b.classList.toggle('hidden', !!LT_FILTERS[k].rare && !on && !lt.entries.some(LT_FILTERS[k].test));
+            // how many it gives together with the search and the other filters
+            const c = b.querySelector('.lt-chip-n'); if (c) c.textContent = `· ${lt.entries.filter(ltMatcher(new Set([...lt.filters, k]))).length}`;
         });
         const ft = $('#lt-filter-toggle');
-        if (ft) ft.textContent = t('lt.filters') + (lt.filter !== 'all' ? ' · 1' : '');
+        if (ft) ft.textContent = t('lt.filters') + (lt.filters.size ? ' · ' + lt.filters.size : '');
         ltLead();
         const foldAll = $('#lt-fold-all');
-        foldAll?.classList.toggle('hidden', !rows.length);
+        foldAll?.classList.toggle('hidden', !rows.length || lt.flat);
         if (!rows.length) {
             lt.order = [];
-            body.innerHTML = `<tr><td colspan="4" class="lt-empty">${t('lt.empty')}</td></tr>`;
+            const several = lt.filters.size + (lt.query.trim() ? 1 : 0) > 1;
+            body.innerHTML = `<tr><td colspan="4" class="lt-empty">${escapeHtml(several ? t('lt.emptyAll', { what: ltWhat() }) : t('lt.empty'))}${ltFiltering() ? `<button type="button" class="lt-link" data-lt-reset>${escapeHtml(t('lt.foundReset'))}</button>` : ''}</td></tr>`;
+            const none = $('#lt-sel-all'); if (none) none.checked = none.indeterminate = false;
             ltBulkUI();
             return;
         }
         const rowHtml = (e, i, groupKey) => {
             const k = ltKey(e), sel = lt.sel.has(k), same = ltWayKey(e) === groupKey;
             const notes = [];
+            if (lt.flat) notes.push(escapeHtml(t('lt.inGroup', { name: ltGroupOf(e).name })));
             if (!e.on) notes.push(escapeHtml(t(viaOn ? 'lt.offWorld' : 'lt.offRussia')));
             if (e.kind === 'subnet') notes.push(escapeHtml(t('lt.range')));
             if (e.proto === 'udp') notes.push(escapeHtml(t('lt.udpOnly')));
@@ -7877,7 +7951,7 @@
             if (e.src !== 'cloud') notes.push(`<button type="button" class="lt-note-btn" title="${escapeHtml(t('lt.noteHint'))}">${escapeHtml(t(e.src === 'both' ? 'lt.alsoMine' : 'lt.addedByMe'))}${e.note ? ': ' + escapeHtml(e.note) : ` · <span class="lt-note-add">${escapeHtml(t('lt.noteAdd'))}</span>`}</button>`);
             const role = ltRoleText(e.via, e.mode);
             const way = !viaOn ? '' : `<td class="lt-c-via ${!e.on || same ? 'same' : ''}">${!e.on ? '' : same ? `<button type="button" class="lt-way like" aria-label="${escapeHtml(`${e.v}. ${t('way.like')}. ${t('lt.change')}`)}">${escapeHtml(t('way.like'))}</button>`
-                : ltWayButton(ltWayText(e.via, e.mode), role ? [['warn', role]] : [], 'own', e.v)}</td>`;
+                : ltWayButton(ltWayText(e.via, e.mode), role ? [['warn', role]] : [], e.via || !lt.flat ? 'own' : '', e.v)}</td>`;
             return `<tr class="lt-ent ${sel ? 'lt-sel' : ''} ${e.on ? '' : 'lt-off'}" data-k="${escapeHtml(k)}" data-i="${i}">
                 <td class="lt-c-sel"><label class="lt-tick"><input type="checkbox" class="lt-cb" ${sel ? 'checked' : ''} aria-label="${escapeHtml(t('lt.selectGroup', { name: e.v }))}"></label></td>
                 <td class="lt-v"><span class="lt-dom">${escapeHtml(e.v)}</span>${notes.length ? `<small>${notes.join(' · ')}</small>` : ''}</td>${way}
@@ -7888,21 +7962,32 @@
         // rows of a collapsed group are not in it
         let html = '';
         lt.order = [];
+        // Thousands of rows would hang a phone: about LT_ROWS of them are drawn, the rest one tap
+        // away. An opened group always shows its first ones, whatever is open above it
+        let left = LT_ROWS;
+        const rowsHtml = (items, key, wayKey) => {
+            let n = Math.max(40, left) + (lt.more[key] || 0);
+            if (items.length <= n + 10) n = items.length;
+            left -= n;
+            return items.slice(0, n).map(e => { const i = lt.order.length; lt.order.push(ltKey(e)); return rowHtml(e, i, wayKey); }).join('')
+                + (n < items.length ? `<tr class="lt-more"><td colspan="4"><button type="button" class="lt-link" data-lt-more="${escapeHtml(key)}">${escapeHtml(t('more', { n: items.length - n }))}</button></td></tr>` : '');
+        };
         // the whole groups, whatever is found: what they go through
         const whole = new Map();
         lt.entries.forEach(e => { const k = ltGroupOf(e).key; if (!whole.has(k)) whole.set(k, []); whole.get(k).push(e); });
         const block = (g, cls) => {
             const way = ltGroupWay(whole.get(g.key), g.key !== 'mine' && g.key !== 'none');
             html += ltHeadHtml(g, cls, way);
-            if (ltIsOpen(g.key)) html += g.items.map(e => { const i = lt.order.length; lt.order.push(ltKey(e)); return rowHtml(e, i, way.key); }).join('');
+            if (ltIsOpen(g.key)) html += rowsHtml(g.items, g.key, way.key);
         };
-        const secs = ltSections(rows);
+        const secs = lt.flat ? [] : ltSections(rows);
+        if (lt.flat) html = rowsHtml(rows, '', null);
         secs.forEach(s => {
             if (!s.subs) { block(s, 'lt-sec'); return; }
             html += ltHeadHtml(s, 'lt-sec', ltGroupWay(lt.entries.filter(e => ltInGroup(e, s.key)), false));
             if (ltIsOpen(s.key)) s.subs.forEach(g => block(g, 'lt-subgrp'));
         });
-        if (foldAll) {
+        if (foldAll && !lt.flat) {
             // the key goes to data-i18n as well: a change of the language translates the button
             const key = secs.some(s => ltIsOpen(s.key)) ? 'lt.collapseAll' : 'lt.expandAll';
             foldAll.dataset.i18n = key;
@@ -7968,6 +8053,8 @@
         if (!sel.length) return;
         const viaOn = ltViaAllowed(), title = $('#lt-bulk-title'), box = $('#lt-bulk-way');
         if (title) title.textContent = t('lt.selected', { name: ltNameOf(sel) });
+        const more = lt.entries.filter(e => lt.sel.has(ltKey(e))).length - sel.length, hid = $('#lt-bulk-hidden');
+        if (hid) { hid.classList.toggle('hidden', !more); hid.textContent = more ? t('lt.selHidden', { n: tn('lt.n', more) }) : ''; }
         if (box) {
             box.classList.toggle('hidden', !viaOn);
             const list = ltWays(sel);
@@ -7999,15 +8086,17 @@
         const values = l => [...new Set(l.map(e => e.v))];
         off.forEach(e => { e.on = true; });
         own.forEach(e => { e.via = ''; e.mode = 'fallback'; lt.via[e.v] = ''; delete lt.mode[e.v]; });
-        ltClearSel();
+        ltClearSel(entries);
         try {
             if (own.length) await ltPost('via', { values: values(own), server: '', mode: 'fallback' });
             if (off.length) await ltPost('set', { values: values(off), on: true });
         } catch (e) { ltErr(e); loadListTable(true); }
     }
 
+    // what the buttons work on: chosen and in sight. The ones a search or a filter hides stay
+    // chosen, but nothing is done to them
     function ltSelected() {
-        return lt.entries.filter(e => lt.sel.has(ltKey(e)));
+        return lt.sel.size ? lt.entries.filter(ltMatcher(lt.filters)).filter(e => lt.sel.has(ltKey(e))) : [];
     }
 
     async function ltPost(action, body) {
@@ -8073,7 +8162,12 @@
 
     // after a bulk action the selection goes: left in place (often out of view behind a
     // search) it was silently taken into the next action too (owner, 27.10)
-    function ltClearSel() { lt.sel.clear(); lt.lastKey = null; renderListTable(); }
+    // done: only these (the hidden ones stay chosen); nothing: all
+    function ltClearSel(done) {
+        if (done) done.forEach(e => lt.sel.delete(ltKey(e))); else lt.sel.clear();
+        lt.lastKey = null;
+        renderListTable();
+    }
 
     async function ltSwitch(entries, on) {
         const values = [...new Set(entries.map(e => e.v))];
@@ -8102,7 +8196,22 @@
         if (!body || body.dataset.ready) return;
         body.dataset.ready = '1';
         $('#lt-search')?.addEventListener('input', e => { lt.query = e.target.value; renderListTable(); });
-        $$('#lt-chips [data-lt-filter]').forEach(b => b.addEventListener('click', () => { lt.filter = b.dataset.ltFilter; renderListTable(); }));
+        $('#lt-chips [data-lt-filter="all"]')?.insertAdjacentHTML('afterend', Object.entries(LT_FILTERS).map(([k, f]) =>
+            `<button type="button" class="lt-chip" data-lt-filter="${k}"><span data-i18n="${f.name}">${escapeHtml(t(f.name))}</span> <span class="lt-chip-n"></span></button>`).join(''));
+        $('#lt-sort')?.addEventListener('change', e => { lt.sort = e.target.value; renderListTable(); });
+        $$('#lt-chips [data-lt-filter]').forEach(b => b.addEventListener('click', () => {
+            const k = b.dataset.ltFilter;
+            if (k === 'all') lt.filters.clear(); else if (!lt.filters.delete(k)) lt.filters.add(k);
+            renderListTable();
+        }));
+        try { lt.flat = localStorage.getItem(LT_VIEW_KEY) === 'list'; } catch (_) { /* no storage */ }
+        $$('#lt-view [data-lt-view]').forEach(b => b.addEventListener('click', () => {
+            lt.flat = b.dataset.ltView === 'list';
+            try { localStorage.setItem(LT_VIEW_KEY, b.dataset.ltView); } catch (_) { /* until the page is reloaded */ }
+            renderListTable();
+        }));
+        const showAll = () => { ltShowAll(); renderListTable(); $('#lt-view .active')?.focus({ preventScroll: true }); };
+        $('#lt-found [data-lt-reset]')?.addEventListener('click', showAll);
         $('#lt-filter-toggle')?.addEventListener('click', e => {
             const open = $('#lt-chips').classList.toggle('open');
             e.currentTarget.setAttribute('aria-expanded', String(open));
@@ -8119,6 +8228,15 @@
         body.addEventListener('click', e => {
             const tr = e.target.closest('tr');
             if (!tr) return;
+            if (e.target.closest('[data-lt-reset]')) { showAll(); return; }
+            const more = e.target.closest('[data-lt-more]');
+            if (more) {
+                const key = more.dataset.ltMore, last = tr.previousElementSibling?.dataset.k;
+                lt.more[key] = (lt.more[key] || 0) + LT_ROWS;
+                renderListTable();
+                [...body.rows].find(r => r.dataset.k === last)?.nextElementSibling?.querySelector('.lt-cb')?.focus({ preventScroll: true });
+                return;
+            }
             lt.anchor = { g: tr.dataset.g, k: tr.dataset.k };
             if (tr.classList.contains('lt-grp')) {
                 // everything found in the group, the rows of a collapsed one too;
@@ -8167,7 +8285,7 @@
             const what = b.dataset.ltBulk;
             if (what === 'clear') { ltClearSel(); return; }
             const sel = ltSelected();
-            if (what === 'on' || what === 'off') { await ltSwitch(sel, what === 'on'); ltClearSel(); return; }
+            if (what === 'on' || what === 'off') { await ltSwitch(sel, what === 'on'); ltClearSel(sel); return; }
             if (what === 'reset') { await ltReset(sel); return; }
             if (what === 'via') { ltOpenMulti(sel, ltNameOf(sel)); return; }
             if (what === 'delete') {

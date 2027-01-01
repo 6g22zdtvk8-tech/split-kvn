@@ -713,13 +713,23 @@
                                 <input type="search" id="lt-search" class="lt-search" data-i18n-placeholder="lt.search" placeholder="Find a site or a group" autocomplete="off"></label>
                                 <button type="button" class="btn btn-secondary" id="lt-filter-toggle" aria-expanded="false" aria-controls="lt-chips">Filters</button>
                                 <div class="lt-chips" id="lt-chips">
-                                    <button type="button" class="lt-chip active" data-lt-filter="all" data-i18n="lt.all">All</button>
-                                    <button type="button" class="lt-chip" data-lt-filter="mine" data-i18n="lt.mine">Mine</button>
-                                    <button type="button" class="lt-chip" data-lt-filter="cloud" data-i18n="lt.cloud">From the ready-made list</button>
-                                    <button type="button" class="lt-chip" data-lt-filter="off"><span data-i18n="lt.offOnly">Not used</span> <span class="lt-chip-n"></span></button>
-                                    <button type="button" class="lt-chip" data-lt-filter="own"><span data-i18n="lt.ownOnly">With chosen servers</span> <span class="lt-chip-n"></span></button>
+                                    <button type="button" class="lt-chip active" data-lt-filter="all" aria-pressed="true" data-i18n="lt.all">All</button>
+                                    <span class="lt-chips-hint" data-i18n="lt.chipsHint">Several can be on at once.</span>
                                 </div>
+                                <div class="multi-strategy lt-seg lt-view" id="lt-view" role="group" aria-label="View">
+                                    <button type="button" class="multi-strategy-btn" data-lt-view="groups" data-i18n="lt.viewGroups">By groups</button>
+                                    <button type="button" class="multi-strategy-btn" data-lt-view="list" data-i18n="lt.viewList">One list</button>
+                                </div>
+                                <select id="lt-sort" class="lt-select lt-sort" aria-label="Order">
+                                    <option value="name" data-i18n="lt.sortName">Order: by name, A → Z</option>
+                                    <option value="-name" data-i18n="lt.sortNameBack">Order: by name, Z → A</option>
+                                    <option value="way" data-i18n="lt.sortWay">Order: by what it goes through, A → Z</option>
+                                    <option value="-way" data-i18n="lt.sortWayBack">Order: by what it goes through, Z → A</option>
+                                </select>
                             </div>
+                            <!-- what is being looked for, how many are found, and the way back -->
+                            <div class="lt-found hidden" id="lt-found"><span id="lt-found-text" role="status"></span>
+                                <button type="button" class="lt-link" data-lt-reset data-i18n="lt.foundReset">Show all</button></div>
                             <!-- adding an own entry: behind a button, so it is not taken for a second search -->
                             <div class="lt-add">
                                 <button type="button" class="btn btn-secondary" id="lt-add-open" data-i18n="lt.addOpen">+ Add a site</button>
@@ -741,6 +751,7 @@
                             <div class="lt-bulk hidden" id="lt-bulk">
                                 <div class="lt-bulk-head"><h4 id="lt-bulk-title" aria-live="polite"></h4>
                                     <button type="button" class="lt-link" data-lt-bulk="clear"><span aria-hidden="true">✕</span>&nbsp;<span data-i18n="lt.clearSel">Deselect</span></button></div>
+                                <p class="lt-bulk-hidden hidden" id="lt-bulk-hidden"></p>
                                 <div class="lt-bulk-way" id="lt-bulk-way"></div>
                                 <p class="lt-shift" data-i18n="lt.shift">Shift+click selects a range.</p>
                                 <div class="lt-bulk-btns">
