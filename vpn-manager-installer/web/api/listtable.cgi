@@ -299,6 +299,15 @@ case "$REQUEST_METHOD" in
                 ;;
             via)
                 # {"values":[..], "server":"<config id>" | "id1,id2" | "p:id1,id2" | ""} — "" back to the group's way
+                # With "mode" (as in the action "mode") and "ms" (as in "tolerance") the whole
+                # choice comes in one request: one rebuild and one restart instead of three, and
+                # no moment when a "never the main server" entry could use it (B68)
+                M=$(printf '%s' "$BODY" | jq -r '.mode // empty | strings')
+                # "keep": every entry keeps its role; one that had no servers of its own is a plain
+                # backup (a role left over from an older choice must not come alive)
+                case "$M" in ""|fallback|strict|equal|keep) ;; *) json_error "Invalid mode" 400; exit 0 ;; esac
+                HAD=$(jq -c '(.via // {}) | keys' "$VPN_MANAGER_HOME/list-overrides.json" 2>/dev/null); [ -n "$HAD" ] || HAD='[]'
+                jq -en --argjson b "$BODY" '$b.ms as $m | $m == null or (($m | type) == "number" and $m >= 50 and $m <= 1000)' >/dev/null 2>&1 || { json_error "Invalid value" 400; exit 0; }
                 SERVER=$(printf '%s' "$BODY" | jq -r '.server // ""')
                 VALUES=$(printf '%s' "$BODY" | jq -r '.values[]? | strings' | tr -d ' \t\r' | grep -v '^$')
                 [ -n "$VALUES" ] || { json_error "listtable.errors.empty" 400; exit 0; }
@@ -329,7 +338,18 @@ case "$REQUEST_METHOD" in
                 esac
                 DED=$(dedicated_ids)
                 # shellcheck disable=SC2086
-                "$LO" via "${SERVER:--}" $VALUES >/dev/null 2>&1 || { json_error "Cannot save" 500; exit 0; }
+                "$LO" via "${SERVER:-=}" $VALUES >/dev/null 2>&1 || { json_error "Cannot save" 500; exit 0; }
+                if [ -n "$M" ]; then
+                    OV="$VPN_MANAGER_HOME/list-overrides.json"; tmp="$OV.tmp.$$"
+                    "$LO" ovlock
+                    jq --argjson b "$BODY" --arg m "$M" --arg s "$SERVER" --argjson had "$HAD" '
+                        [$b.values[]? | strings | ltrimstr("*.") | ltrimstr("*") | select(length > 0)] as $v
+                        | .mode = ((.mode // {}) | with_entries(select(.key as $k | ($v | index($k) | not) or ($m == "keep" and $s != "" and ($had | index($k)))))
+                                   + (if $m == "fallback" or $m == "keep" or $s == "" then {} else ($v | map({key: ., value: $m}) | from_entries) end))
+                        | if ($b | has("ms")) and $s != "" then .tolerance = ((.tolerance // {}) | del(.[$s]) + (if $b.ms == null then {} else {($s): $b.ms} end)) else . end' "$OV" > "$tmp" \
+                        && [ -s "$tmp" ] && mv "$tmp" "$OV" || { rm -f "$tmp"; "$LO" ovunlock; json_error "Cannot save" 500; exit 0; }
+                    "$LO" ovunlock
+                fi
                 log_action "LIST_TABLE" "via ${SERVER:-group}: $(printf '%s\n' "$VALUES" | grep -c .) entr(y/ies)"
                 rebuild_via "$DED"
                 json_success "{\"applying\":true}"

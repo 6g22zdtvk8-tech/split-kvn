@@ -78,10 +78,8 @@ check_vpn_active() {
 download_file() {
     local filename="$1"
     local url="$GITHUB_BASE/$filename"
-    # B44: the download is the original; remote-lists/<file> is it minus the entries
-    # switched off in the panel (list-overrides.sh remote, after all files are in)
-    mkdir -p "$REMOTE_LISTS_DIR/orig"
-    local output="$REMOTE_LISTS_DIR/orig/$filename"
+    # (into RAM: the files take their place together, see download_all)
+    local output="$LISTS_STAGE/$filename"
     local tmp_file="/tmp/lists-update-$filename"
     
     log "Downloading $filename..."
@@ -89,7 +87,7 @@ download_file() {
     # Try via sing-box VPN outbound (most direct way)
     if sing-box tools fetch -c "$SINGBOX_CONFIG" -o "$VPN_OUTBOUND" "$url" > "$tmp_file" 2>/dev/null; then
         # Check that file is not empty and not HTML error
-        if [ -s "$tmp_file" ] && ! grep -q '<html' "$tmp_file" 2>/dev/null; then
+        if [ -s "$tmp_file" ] && ! grep -qiE '<html|^404: Not Found' "$tmp_file" 2>/dev/null; then
             mv "$tmp_file" "$output"
             log "OK: $filename downloaded via VPN ($(wc -l < "$output") lines)"
             return 0
@@ -101,7 +99,7 @@ download_file() {
     # Fallback: try directly (if GitHub is accessible without VPN)
     log "VPN didn't work, trying directly..."
     if curl -s --max-time "$DOWNLOAD_TIMEOUT" -o "$tmp_file" "$url" 2>/dev/null; then
-        if [ -s "$tmp_file" ] && ! grep -q '<html' "$tmp_file" 2>/dev/null; then
+        if [ -s "$tmp_file" ] && ! grep -qiE '<html|^404: Not Found' "$tmp_file" 2>/dev/null; then
             mv "$tmp_file" "$output"
             log "OK: $filename downloaded directly ($(wc -l < "$output") lines)"
             return 0
@@ -113,13 +111,38 @@ download_file() {
     return 1
 }
 
+# A list that lost more than half of its entries at once is a broken file far more often than
+# a decision: an edit of these lists touches a few entries, a download that broke off or a
+# wrong file loses most of them. Such a file is put aside and the one we have stays. The same
+# file again half a day later or more is believed: the list really became short.
+# Files under 20 entries are left out, there one removed group is already a half.
+# $1 — file name. Returns 0 when the new file must not be used now
+list_suspicious() {
+    local new="$LISTS_STAGE/$1" old="$REMOTE_LISTS_DIR/orig/$1" mark="$REMOTE_LISTS_DIR/orig/$1.short" n o sum
+    [ -s "$new" ] && [ -s "$old" ] || return 1
+    n=$(grep -cvE '^[[:space:]]*(#|$)' "$new"); o=$(grep -cvE '^[[:space:]]*(#|$)' "$old")
+    if [ "$o" -lt 20 ] || [ $((n * 2)) -ge "$o" ]; then rm -f "$mark"; return 1; fi
+    sum=$(md5sum < "$new" | cut -d' ' -f1)
+    if [ "$(cat "$mark" 2>/dev/null)" = "$sum" ]; then
+        [ -n "$(find "$mark" -mmin +720 2>/dev/null)" ] && { rm -f "$mark"; log "$1 is short again ($o -> $n entries), taken as it is"; return 1; }
+    else
+        echo "$sum" > "$mark"
+    fi
+    log "WARNING: $1 has suddenly become short ($o -> $n entries), the previous list stays"
+    return 0
+}
+
 # Download all files
 download_all() {
     local success=0
     local failed=0
     
     # Create directory if not exists
-    mkdir -p "$REMOTE_LISTS_DIR"
+    # B44: the download is the original (orig/); remote-lists/<file> is it minus the entries
+    # switched off in the panel (list-overrides.sh remote)
+    mkdir -p "$REMOTE_LISTS_DIR/orig"
+    LISTS_STAGE="/tmp/lists-update.stage.$$"
+    rm -rf "$LISTS_STAGE"; mkdir -p "$LISTS_STAGE"
     
     for file in $REMOTE_FILES; do
         if download_file "$file"; then
@@ -130,7 +153,21 @@ download_all() {
     done
     
     log "Downloaded: $success, errors: $failed"
-    local lo="$VPN_MANAGER_DIR/scripts/list-overrides.sh"
+    for file in $REMOTE_FILES; do
+        list_suspicious "$file" && rm -f "$LISTS_STAGE/$file"
+    done
+    local lo="$VPN_MANAGER_DIR/scripts/list-overrides.sh" o
+    # B68: entries that were not there before take the connection of their group. Before the
+    # new files replace the old ones: whoever rebuilds the config from them already finds it,
+    # and a run killed half way simply sees the same entries as new the next time
+    [ -x "$lo" ] && "$lo" inherit "$LISTS_STAGE"
+    for file in $REMOTE_FILES; do
+        o="$REMOTE_LISTS_DIR/orig/$file"
+        # the same list again is not written to the drive
+        [ -s "$LISTS_STAGE/$file" ] && ! cmp -s "$LISTS_STAGE/$file" "$o" \
+            && cp "$LISTS_STAGE/$file" "$o.new" && mv "$o.new" "$o"
+    done
+    rm -rf "$LISTS_STAGE"
     if [ -x "$lo" ]; then
         "$lo" remote
     else
@@ -300,24 +337,8 @@ update_vpnclient_routing() {
     )
 }
 
-# B44: entries switched on/off in the panel — the same as a lists update, without the
-# download. Addresses already in the VPN ipsets are dropped (a switched-off domain must
-# stop going through the VPN now, not in 24 h) and filled again by the warm-up.
-# sing-box restarts only if its own rules changed.
-reapply_changes() {
-    log "Re-applying the lists (entries switched on/off)..."
-    regenerate_dnsmasq_configs
-    local dl="$VPN_MANAGER_DIR/scripts/direct-lists.sh"
-    if [ -x "$dl" ]; then
-        "$dl" dnsmasq
-        "$dl" subnets
-    fi
-    /opt/etc/init.d/S56dnsmasq restart >/dev/null 2>&1
-    local s
-    for s in vpn_domains vpn_domains6 vpn_domains_udp vpn_domains6_udp direct_domains direct_domains6 direct_domains_udp direct_domains6_udp; do
-        ipset flush "$s" 2>/dev/null
-    done
-    [ -x /opt/etc/init.d/S98singbox-rules ] && /opt/etc/init.d/S98singbox-rules reload-subnets >/dev/null 2>&1
+# The rules of sing-box from the lists as they are now; a restart only when they changed
+reapply_singbox() {
     local common_sh="/opt/share/www/vpn-manager/api/common.sh"
     if [ -f "$common_sh" ]; then
         (
@@ -330,6 +351,39 @@ reapply_changes() {
             rm -f "$prev"
         )
     fi
+}
+
+# B44: entries switched on/off in the panel — the same as a lists update, without the
+# download. Addresses already in the VPN ipsets are dropped (a switched-off domain must
+# stop going through the VPN now, not in 24 h) and filled again by the warm-up.
+# sing-box restarts only if its own rules changed.
+#
+# The order (B68). An entry that comes back with servers of its own must be known to sing-box
+# before dnsmasq sends the site into the tunnel, or for a few seconds it uses the main server
+# where that is forbidden. An entry that goes away — the other way round: first nothing is
+# sent there any more, then its rule goes
+reapply_changes() {
+    log "Re-applying the lists (entries switched on/off)..."
+    local first=""
+    [ -s "$VPN_MANAGER_DIR/list-overrides.json" ] && jq -en --slurpfile o "$VPN_MANAGER_DIR/list-overrides.json" --slurpfile c "$SINGBOX_CONFIG" '
+        def bare: ltrimstr("*.") | ltrimstr("*");
+        ([$c[0].route.rules[]? | select((.outbound // "") | startswith("via-")) | (.domain_suffix // [])[], (.ip_cidr // [])[]] | map({key: ., value: 1}) | from_entries) as $have
+        | ([($o[0].off // [])[] | strings | bare] | map({key: ., value: 1}) | from_entries) as $off
+        | any(($o[0].via // {}) | to_entries[] | select(.value != "") | .key | bare; ($have[.] or $off[.]) | not)' >/dev/null 2>&1 && first=1
+    [ -n "$first" ] && reapply_singbox
+    regenerate_dnsmasq_configs
+    local dl="$VPN_MANAGER_DIR/scripts/direct-lists.sh"
+    if [ -x "$dl" ]; then
+        "$dl" dnsmasq
+        "$dl" subnets
+    fi
+    /opt/etc/init.d/S56dnsmasq restart >/dev/null 2>&1
+    local s
+    for s in vpn_domains vpn_domains6 vpn_domains_udp vpn_domains6_udp direct_domains direct_domains6 direct_domains_udp direct_domains6_udp; do
+        ipset flush "$s" 2>/dev/null
+    done
+    [ -x /opt/etc/init.d/S98singbox-rules ] && /opt/etc/init.d/S98singbox-rules reload-subnets >/dev/null 2>&1
+    [ -n "$first" ] || reapply_singbox
     [ -x /opt/etc/init.d/S98singbox-rules ] && /opt/etc/init.d/S98singbox-rules warmup >/dev/null 2>&1
     log "Lists re-applied"
 }
@@ -338,13 +392,19 @@ reapply_changes() {
 apply_changes() {
     log "Applying changes..."
     
+    # B1: "Russia" list set — its remote files (the rules below use them too)
+    local dl="$VPN_MANAGER_DIR/scripts/direct-lists.sh"
+    [ -x "$dl" ] && "$dl" download
+
+    # Update VPN client routing rules (BUG-FIX: ss-server-in must use merged lists).
+    # Before dnsmasq (B68): dnsmasq is what sends a new site into the tunnel, and by then
+    # sing-box must know its way — a site that may never use the main server would use it
+    # for the seconds in between
+    update_vpnclient_routing
+
     # FEAT-011: Regenerate dnsmasq configs (merged local + remote)
     regenerate_dnsmasq_configs
-
-    # B1: "Russia" list set — its remote files, dnsmasq config and subnets
-    local dl="$VPN_MANAGER_DIR/scripts/direct-lists.sh"
     if [ -x "$dl" ]; then
-        "$dl" download
         "$dl" dnsmasq
         "$dl" subnets
     fi
@@ -352,9 +412,6 @@ apply_changes() {
     # Restart dnsmasq
     /opt/etc/init.d/S56dnsmasq restart >/dev/null 2>&1
     log "dnsmasq restarted"
-    
-    # Update VPN client routing rules (BUG-FIX: ss-server-in must use merged lists)
-    update_vpnclient_routing
     
     # Warmup (populate ipset)
     if [ -x "/opt/etc/init.d/S98singbox-rules" ]; then

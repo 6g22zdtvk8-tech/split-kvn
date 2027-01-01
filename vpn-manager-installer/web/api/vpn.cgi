@@ -276,7 +276,7 @@ case "$REQUEST_METHOD" in
             # Base fields for all protocols
             CONFIG_JSON="{
   \"id\": \"$CONFIG_ID\",
-  \"name\": \"$NAME\",
+  \"name\": \"$(json_escape "$NAME")\",
   \"protocol\": \"$PROTOCOL\",
   \"server\": \"$SERVER\",
   \"server_port\": $SERVER_PORT,
@@ -293,14 +293,20 @@ case "$REQUEST_METHOD" in
                     UDP_OVER_TCP=$(json_get_bool "$POST_DATA" "udp_over_tcp")
                     [ -z "$METHOD" ] && METHOD="chacha20-ietf-poly1305"
                     [ -z "$PASSWORD" ] && { json_error "Password is required for Shadowsocks" 400; exit 0; }
+                    ss_plugin_check "$(json_get_value "$POST_DATA" "plugin")" "$(json_get_value "$POST_DATA" "plugin_opts")" \
+                        || { json_error "$SS_PLUGIN_ERR" 400; exit 0; }
                     CONFIG_JSON="$CONFIG_JSON,
-  \"password\": \"$PASSWORD\",
+  \"password\": \"$(json_escape "$PASSWORD")\",
   \"method\": \"$METHOD\""
                     # Add udp_over_tcp only if explicitly set to true
                     if [ "$UDP_OVER_TCP" = "true" ]; then
                         CONFIG_JSON="$CONFIG_JSON,
   \"udp_over_tcp\": true"
                     fi
+                    # B74: the plugin, only when there is one
+                    [ -n "$SS_PLUGIN" ] && CONFIG_JSON="$CONFIG_JSON,
+  \"plugin\": \"$SS_PLUGIN\",
+  \"plugin_opts\": \"$(json_escape "$SS_PLUGIN_OPTS")\""
                     ;;
                 vless)
                     UUID=$(json_get_value "$POST_DATA" "uuid")
@@ -421,6 +427,12 @@ case "$REQUEST_METHOD" in
             
             CONFIG_JSON="$CONFIG_JSON
 }"
+            
+            # One broken file would take the whole list of servers down with it
+            if ! printf '%s' "$CONFIG_JSON" | jq -e . >/dev/null 2>&1; then
+                json_error "Invalid data" 400
+                exit 0
+            fi
             
             # Save configuration
             echo "$CONFIG_JSON" > "$VPN_CONFIGS_DIR/$CONFIG_ID.json"
@@ -737,6 +749,13 @@ case "$REQUEST_METHOD" in
             exit 0
         fi
         
+        # B74: the plugin of Shadowsocks is checked as on import
+        if printf '%s' "$POST_DATA" | jq -e '(.plugin // "") != ""' >/dev/null 2>&1; then
+            ss_plugin_check "$(printf '%s' "$POST_DATA" | jq -r .plugin)" "$(printf '%s' "$POST_DATA" | jq -r '.plugin_opts // ""')" \
+                || { json_error "$SS_PLUGIN_ERR" 400; exit 0; }
+            POST_DATA=$(printf '%s' "$POST_DATA" | jq -c --arg p "$SS_PLUGIN" --arg o "$SS_PLUGIN_OPTS" '.plugin = $p | .plugin_opts = $o')
+        fi
+        
         # Save POST_DATA to temp file (for ash compatibility)
         echo "$POST_DATA" > "$TMP_POST"
         
@@ -747,6 +766,7 @@ case "$REQUEST_METHOD" in
         # removed, not kept from before (a cleared pre-shared key or I1 must go away), and
         # the old "preshared_key" spelling gives way to "pre_shared_key" (B29)
         jq -s '.[1] as $post | .[0] * .[1] | .updated_at = "'"$NOW"'" | if .udp_over_tcp == false then del(.udp_over_tcp) else . end
+            | if ((.plugin // "") == "" or (.protocol // "shadowsocks") != "shadowsocks") then del(.plugin, .plugin_opts) else . end
             | if (.protocol == "vless" and ($post | has("public_key"))) then del(.reality_public_key, .reality_short_id) else . end
             | if (.protocol == "wireguard" or .protocol == "amneziawg") then
                 (if ($post | has("pre_shared_key")) then del(.preshared_key) else . end)

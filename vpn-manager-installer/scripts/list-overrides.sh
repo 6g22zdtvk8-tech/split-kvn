@@ -14,7 +14,10 @@
 #   local             comment out / back in the local entries per "off"
 #   set on|off <e>... switch entries, then rebuild (no apply)
 #   apply             remote + local, then apply to dnsmasq / ipset / sing-box (slow part)
-#   via <id|-> <e>... the entries go through server <id> ("-": back to the group's way)
+#   via <id|=|-> <e>... the entries go through server <id>; "=": the owner sends them the common
+#                     way (kept in "kept_main", so they never inherit); "-": forget them (deleted)
+#   inherit <dir>     new entries of the lists downloaded to <dir> take the connection of
+#                     their group (B68); called before the files replace orig/
 #   list              the "off" entries, one per line
 
 export PATH="/opt/bin:/opt/sbin:/usr/bin:/usr/sbin:/bin:/sbin"
@@ -137,13 +140,104 @@ cmd_via() {
     list=$(printf '%s\n' "$@" | tr -d ' \t\r' | grep -v '^$' | jq -R . | jq -cs .)
     ov_lock
     [ -s "$OV" ] && jq -e 'type == "object"' "$OV" >/dev/null 2>&1 || echo '{"off":[]}' > "$OV"
-    if [ "$id" = "-" ]; then
-        jq --argjson l "$list" '.via = ((.via // {}) | with_entries(select(.key as $k | $l | index($k) | not)))' "$OV" > "$tmp"
-    else
-        jq --argjson l "$list" --arg id "$id" '.via = ((.via // {}) + ($l | map({key: ., value: $id}) | from_entries))' "$OV" > "$tmp"
-    fi
+    jq --argjson l "$list" --arg id "$id" '
+        .via = (if $id == "-" or $id == "=" then ((.via // {}) | with_entries(select(.key as $k | $l | index($k) | not)))
+                else ((.via // {}) + ($l | map({key: ., value: $id}) | from_entries)) end)
+        | .kept_main = (((.kept_main // []) - $l) + (if $id == "=" then $l else [] end) | unique)
+        | if .kept_main == [] then del(.kept_main) else . end' "$OV" > "$tmp"
     [ -s "$tmp" ] && mv "$tmp" "$OV" || { rm -f "$tmp"; ov_unlock; return 1; }
     ov_unlock
+}
+
+# The entries of downloaded files as "<entry> <file kind>|<group>": the same reading of the group
+# headings as emit() in listtable.cgi, and the AI groups as ltAiSub() in app.js. A group of
+# the panel is a group here: "Anthropic Claude" of the domains and of the subnets is one
+list_groups() {
+    local f="$1" proto="$2"
+    [ -f "$f" ] || return 0
+    awk -v P="$proto" '
+        function key(g,   l) {
+            l = tolower(g)
+            if (l ~ /anthropic|claude/) return "ai:claude"
+            if (l ~ /openai|chatgpt/) return "ai:openai"
+            if (l ~ /nano ?banana/) return "ai:nano"
+            if (l ~ /(^|[^a-z])ai([^a-z]|$)|gemini/) return "ai:other"
+            return "g:" g
+        }
+        { gsub(/\r/, "") }
+        /^#[ ]*[-=][-=][-=][-=][-=][-=][-=][-=][-=][-=]+[ ]*$/ { expect = 1; next }
+        /^#[ ]*===/ { g = $0; sub(/^#[ ]*=+[ ]*/, "", g); sub(/[ ]*=+[ #]*$/, "", g); expect = 0; next }
+        expect && /^#/ { g = $0; sub(/^#[ ]*/, "", g); expect = 0; next }
+        /^#/ || /^[ \t]*$/ { next }
+        { e = $0; gsub(/[ \t]/, "", e); sub(/^\*\./, "", e); sub(/^\*/, "", e); if (e != "") print e "\t" P "\t" (g == "" ? "" : key(g)) }' "$f"
+}
+
+# B68: an entry that a list update brings for the first time goes the way of its group at
+# once: a new address of Claude must not use the main server where the owner has forbidden it.
+# The way of a group is the choice (servers + what the main one does) of more than half of its
+# used entries, among the ones that were in the list before. No such majority, or the
+# majority goes the common way — the new entry goes the common way, as always.
+# Left alone: whatever was in the lists before (so nothing changes with the first update after
+# the installation), entries that vanished from a list and came back (remote-lists/gone.txt: a
+# connection of their own is still in "via", the others go the common way as they did), entries with a connection already, own entries, entries the owner sent
+# the common way by hand (kept_main) and entries without a group.
+# A renamed group is counted by the entries that stand in it now, its name means nothing. A
+# file that did not download is taken from orig/, so it brings nothing new
+cmd_inherit() {
+    local new="$1" t="/tmp/list-inherit.$$" f p src
+    [ -d "$new" ] || return 0
+    seed_orig "$R"
+    [ -s "$R/orig/tcp_udp_domains.txt" ] || return 0      # nothing to compare with
+    mkdir -p "$t"
+    for f in $FILES; do
+        case "$f" in tcp_udp_*) p=a ;; *) p=u ;; esac
+        list_groups "$R/orig/$f" "$p" >> "$t/old"
+        src="$new/$f"; [ -s "$src" ] || src="$R/orig/$f"
+        list_groups "$src" "$p" >> "$t/now"
+    done
+    # remembered whether or not there are choices now: they can be made while it is away.
+    # Written only when something new has vanished; the last 3000 are enough
+    awk -F '\t' -v NOW="$t/now" -v GONE="$R/gone.txt" 'BEGIN { while ((getline < NOW) > 0) s[$1] = 1; while ((getline < GONE) > 0) s[$1] = 1 }
+        !($1 in s) { s[$1] = 1; print $1 }' "$t/old" > "$t/gone"
+    if [ -s "$t/gone" ]; then
+        { cat "$R/gone.txt" 2>/dev/null; cat "$t/gone"; } | tail -n 3000 > "$t/gone.all"
+        cp "$t/gone.all" "$R/gone.txt.new" && mv "$R/gone.txt.new" "$R/gone.txt"
+    fi
+    [ -s "$OV" ] && jq -e '(.via // {}) | length > 0' "$OV" >/dev/null 2>&1 || { rm -rf "$t"; return 0; }
+    {
+        off_list
+        for f in vpn-domains.txt vpn-domains-udp.txt vpn-subnets.txt vpn-subnets-udp.txt; do
+            [ -f "$H/$f" ] && sed 's/^#off: //; /^#/d; s/[[:space:]]//g; s/^\*\.//; s/^\*//; /^$/d; s/$/\town/' "$H/$f"
+        done
+        jq -r '(.kept_main // [])[] | strings | . + "\town"' "$OV" 2>/dev/null
+        [ -f "$R/gone.txt" ] && sed 's/$/\town/' "$R/gone.txt"
+    } > "$t/marks"
+    jq -r '(.mode // {}) as $m | (.via // {}) | to_entries[] | select((.value | type) == "string" and .value != "")
+           | [.key, .value, (if $m[.key] == "strict" or $m[.key] == "equal" then $m[.key] else "fallback" end)] | @tsv' "$OV" > "$t/via" 2>/dev/null
+    awk -F '\t' -v OLD="$t/old" -v MARKS="$t/marks" -v VIA="$t/via" '
+        BEGIN {
+            while ((getline < OLD) > 0) old[$1] = 1
+            while ((getline < MARKS) > 0) { if ($2 == "own") own[$1] = 1; else off[$1] = 1 }
+            while ((getline < VIA) > 0) way[$1] = $2 "\t" $3
+        }
+        $3 == "" || (($1, $2) in seen) { next }
+        { seen[$1, $2] = 1 }
+        !($1 in old) { if (!($1 in way) && !($1 in own)) { n++; e[n] = $1; g[n] = $3 } next }
+        !($1 in off) { total[$3]++; c = ++count[$3, way[$1]]; if (c > best[$3]) { best[$3] = c; pick[$3] = way[$1] } }
+        END { for (i = 1; i <= n; i++) if (pick[g[i]] != "" && best[g[i]] * 2 > total[g[i]]) print e[i] "\t" pick[g[i]] }' "$t/now" > "$t/add"
+    if [ -s "$t/add" ]; then
+        ov_lock
+        jq --rawfile add "$t/add" '
+            ($add | split("\n") | map(select(. != "") | split("\t"))) as $a
+            | .via = ((.via // {}) as $v | $v + ($a | map(select(.[0] as $k | $v | has($k) | not) | {key: .[0], value: .[1]}) | from_entries))
+            | .mode = ((.mode // {}) + ($a | map(select(.[2] != "fallback") | {key: .[0], value: .[2]}) | from_entries))
+            | if .mode == {} then del(.mode) else . end' "$OV" > "$OV.tmp.$$" 2>/dev/null \
+            && [ -s "$OV.tmp.$$" ] && mv "$OV.tmp.$$" "$OV" \
+            && log "new entries that take the connection of their group: $(cut -f1 "$t/add" | sort -u | tr '\n' ' ')" || rm -f "$OV.tmp.$$"
+        ov_unlock
+    fi
+    rm -rf "$t"
+    return 0
 }
 
 # dnsmasq/ipset/sing-box pick up the rebuilt files (what a lists update does, without
@@ -165,7 +259,8 @@ case "$1" in
     local)  cmd_local ;;
     set)    shift; cmd_set "$@" ;;
     via)    shift; cmd_via "$@" ;;
+    inherit) cmd_inherit "$2" ;;
     apply)  cmd_apply ;;
     list)   off_list ;;
-    *) echo "Usage: $0 {remote|local|set on|off <entry>...|apply|list}"; exit 1 ;;
+    *) echo "Usage: $0 {remote|local|set on|off <entry>...|via <id|=|-> <entry>...|inherit <dir>|apply|list}"; exit 1 ;;
 esac

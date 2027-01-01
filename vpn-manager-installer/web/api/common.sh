@@ -1087,17 +1087,59 @@ multi_check_one() {
         if (.delay // 0) > 0 then {($k): {ok: true, delay: .delay, time: $t}}
         else {($k): {ok: false, error: (if (.message // "") == "Timeout" then "timeout" else "failed" end), time: $t}} end' 2>/dev/null \
         || printf '{"%s":{"ok":false,"error":"failed","time":%s}}' "$k" "$t")"
+    # B68: a dead one is asked why right away, the answer goes back with this request
+    case "$r" in
+        *'"delay"'*)   server_state report "$id=ok" ;;
+        *'"message"'*) server_state report "$id=down" ;;
+    esac
 }
 
-# Check the whole group: sing-box returns only the servers that answered
+# Who does not answer, since when and why (scripts/server-state.sh keeps it in RAM)
+SERVER_STATE=/tmp/vpn-manager/server-state.json
+server_state() { [ -x "$VPN_MANAGER_HOME/scripts/server-state.sh" ] && "$VPN_MANAGER_HOME/scripts/server-state.sh" "$@" >/dev/null 2>&1; return 0; }
+
+# Check the whole group: sing-box returns only the servers that answered. The servers that
+# serve only chosen sites are not in the group: one by one, a few at the same time
 multi_check_all() {
-    local r t=$(date +%s) ids
+    local r t=$(date +%s) ids x n=0 hung w="/tmp/multi-check.$$"
+    mkdir -p "$w"
+    (
+        for x in $(jq -r '((.outbounds // []) + (.endpoints // []))[].tag // empty | select(startswith("x-") and . != "x-none")' "$SINGBOX_CONFIG" 2>/dev/null); do
+            curl -s -m 12 "$CLASH_API/proxies/$x/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=8000" > "$w/$x" 2>/dev/null &
+            n=$((n + 1)); [ $((n % 6)) -eq 0 ] && wait
+        done
+        wait
+    ) &
     r=$(curl -s -m 25 "$CLASH_API/group/vpn-auto/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=8000" 2>/dev/null)
-    printf '%s' "$r" | jq -e 'type == "object" and length > 0' >/dev/null 2>&1 || return 0
-    ids=$(multi_effective | jq -c '[.ids[] | "m-" + .]')
-    multi_checks_merge "$(printf '%s' "$r" | jq -c --argjson ids "$ids" --argjson t "$t" '
-        . as $ok | [$ids[] | {key: ., value: (if ($ok[.] // 0) > 0 then {ok: true, delay: $ok[.], time: $t}
-                                              else {ok: false, error: "timeout", time: $t} end)}] | from_entries')"
+    wait
+    ids='[]'
+    if printf '%s' "$r" | jq -e 'type == "object" and length > 0' >/dev/null 2>&1; then
+        ids=$(multi_effective | jq -c --arg s "$(singbox_skipped_ids)" '($s | split("\n")) as $s | [.ids[] | select(. as $i | $s | index($i) | not) | "m-" + .]')
+        # B71: a server that hangs outlasts the check of the group, and sing-box keeps its old
+        # good result: the panel would show it as working and the traffic could stay on it.
+        # A test of that server alone makes sing-box forget the result
+        hung=$(curl -s -m 5 "$CLASH_API/proxies" 2>/dev/null | jq -r --argjson ids "$ids" --argjson ok "$r" '
+            .proxies as $p | $ids[] | select(($ok[.] // 0) == 0 and ((($p[.].history // []) | .[-1].delay // 0) > 0))' 2>/dev/null)
+        n=0
+        for x in $hung; do
+            curl -s -m 10 "$CLASH_API/proxies/$x/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=6000" > "$w/$x" 2>/dev/null &
+            n=$((n + 1)); [ $((n % 6)) -eq 0 ] && wait
+        done
+        wait
+    else
+        r='{}'
+    fi
+    # what the single checks answered: {delay} or {message}; anything else is no answer at all
+    x=$(for x in "$w"/*-*; do [ -s "$x" ] && jq -c --arg k "${x##*/}" 'select(type == "object") | {key: $k, value: (.delay // 0)}' "$x" 2>/dev/null; done | jq -cs 'from_entries')
+    rm -rf "$w"
+    [ -n "$x" ] || x='{}'
+    r=$(printf '%s' "$r" | jq -c --argjson ids "$ids" --argjson x "$x" --argjson t "$t" '
+        (. + $x) as $ok | [($ids + ($x | keys) | unique)[] | {key: ., value: (if ($ok[.] // 0) > 0 then {ok: true, delay: $ok[.], time: $t}
+                                              else {ok: false, error: "timeout", time: $t} end)}] | from_entries')
+    [ "$r" = "{}" ] && return 0
+    multi_checks_merge "$r"
+    # shellcheck disable=SC2046
+    server_state report -b $(printf '%s' "$r" | jq -r 'to_entries[] | .key[2:] + "=" + (if .value.ok then "ok" else "down" end)')
 }
 
 multi_status_json() {
@@ -1114,7 +1156,11 @@ multi_status_json() {
     local dserv='{}'
     dserv=$(domain_servers_json); [ -n "$dserv" ] || dserv='{}'
     local skipped=$(singbox_skipped_json); [ -n "$skipped" ] || skipped='{}'
-    multi_catalog | jq -c --argjson st "$state" --argjson eff "$eff" --argjson px "$proxies" --argjson notices "$notices" \
+    # the panel is open: the servers are looked at more often (server-state.sh)
+    mkdir -p /tmp/vpn-manager; : > /tmp/vpn-manager/panel-open
+    local sst='{}'
+    [ -s "$SERVER_STATE" ] && jq -e 'type == "object"' "$SERVER_STATE" >/dev/null 2>&1 && sst=$(cat "$SERVER_STATE")
+    multi_catalog | jq -c --argjson sst "$sst" --argjson up "$(cut -d. -f1 /proc/uptime)" --argjson st "$state" --argjson eff "$eff" --argjson px "$proxies" --argjson notices "$notices" \
         --argjson limit "$MULTI_LIMIT" --argjson running "$running" --argjson chk "$checks" --argjson now "$(date +%s)" \
         --argjson dserv "$dserv" --argjson tol "$MULTI_TOLERANCE" --argjson iv "$MULTI_INTERVAL" --argjson skipped "$skipped" '
         (map({key: .id, value: .}) | from_entries) as $cat
@@ -1132,6 +1178,11 @@ multi_status_json() {
         | (if $fb == "vpn-auto" then $auto elif $fb == "vpn-main" then $main else $fb end) as $carrier
         | def last_delay($t): ($p[$t].history // []) | if length > 0 then .[-1].delay else null end;
           def alive($t): ($p[$t].alive // null);
+          # B68: since when it has not answered (seconds), whether that is since the start of
+          # the router or since we first saw it, and why. A server that has just answered
+          # sing-box is alive whatever was written down before
+          def dead($id; $d): ($sst[$id] // null) as $s | if $s.k == "down" and ($d == null or $d == 0)
+              then {down_for: ([$up - $s.since, 0] | max), down_from: $s.from, reason: ($s.reason // "")} else {} end;
         {mode: $st.mode, strategy: $st.strategy, checks_rev: ($chk._rev // 0), limit: $limit, tolerance: $tol, interval: $iv, skipped: $skipped, primary: $st.primary, members: $st.members, notices: $notices,
            last_check: ([$eff.ids[] | ($p["m-" + .].history // []) | .[-1].time? // empty] | max),
            subscriptions: $st.subscriptions, truncated: $eff.truncated, running: $running,
@@ -1143,14 +1194,15 @@ multi_status_json() {
              # (it counts for 15 minutes, or until sing-box has had time for its next check)
              | ($c != null and ($now - ($c.time // 0)) < ([900, ($iv + 5) * 60] | max)) as $cfresh
              | (if $cfresh and $c.ok == false and ($d == null or $d == 0) then $c.error else null end) as $err
-             | (if $d == null and $cfresh and $c.ok == true then $c.delay else $d end) as $d
-             | . + {check_error: $err, skipped: ($skipped[$id] // null)}
+             | dead($id; $d) as $dead
+             | (if $d == null and $dead.down_for == null and $cfresh and $c.ok == true then $c.delay else $d end) as $d
+             | . + {check_error: $err, skipped: ($skipped[$id] // null)} + $dead
              + {delay: (if $d == null or $d == 0 then null else $d end),
                 # the fallback leaves the main server for a minute after a failed connection
                 # (sing-box blacklist) and tries it again by itself; while the main server
                 # answers its own check it is not shown as down, only as "moving back"
                 status: (if $skipped[$id] then "skipped"
-                         elif $err != null or $d == 0 or alive($t) == false then "down"
+                         elif $err != null or $d == 0 or alive($t) == false or $dead.down_for != null then "down"
                          elif $t == $main and $main_out then "returning"
                          elif $t == $main and ($fastest | not) then "primary"
                          elif $d == null then "unknown" else "reserve" end),
@@ -1160,10 +1212,12 @@ multi_status_json() {
            domain_servers: $dserv,
            # servers "only for chosen domains" (x-<id>): their last check, for the panel
            reserved_checks: ([$p | to_entries[] | select(.key | startswith("x-"))
-               | {key: (.key | ltrimstr("x-")), value: (((.value.history // []) | if length > 0 then .[-1].delay else null end) as $d
+               | (.key | ltrimstr("x-")) as $x | {key: $x, value: (((.value.history // []) | if length > 0 then .[-1].delay else null end) as $d
                    | ($chk[.key] // null) as $c
-                   | {delay: (if $d != null and $d > 0 then $d elif $c != null and $c.ok == true then $c.delay else null end),
-                      check_error: (if ($d == null or $d == 0) and $c != null and $c.ok == false then $c.error else null end)})}] | from_entries)}
+                   | dead($x; $d) as $dead
+                   | (if $d != null and $d > 0 then $d elif $dead.down_for == null and $c != null and $c.ok == true then $c.delay else null end) as $d
+                   | {delay: $d, check_error: (if $d == null and $c != null and $c.ok == false then $c.error else null end)}
+                     + $dead | . + {status: (if .check_error != null or .down_for != null then "down" elif .delay == null then "unknown" else "reserve" end)})}] | from_entries)}
         | if .mode != "multi" then .effective = [] else . end'
 }
 
@@ -1196,6 +1250,34 @@ normalize_fingerprint() {
     esac
 }
 
+# The Shadowsocks outbound. Called by generate_outbound_json only: config_data, tag, server and
+# server_port are its variables
+ss_outbound_json() {
+    # B74: with a plugin everything goes through jq, its settings may hold any character
+    case "$config_data" in *'"plugin"'*)
+        if printf '%s' "$config_data" | jq -e '(.plugin // "") != ""' >/dev/null 2>&1; then
+            printf '%s' "$config_data" | jq -c --arg tag "$tag" '
+                {type: "shadowsocks", tag: $tag, server: .server, server_port: (.server_port | tonumber),
+                 method: (if (.method // "") == "" then "chacha20-ietf-poly1305" else .method end),
+                 password: .password, plugin: .plugin, plugin_opts: (.plugin_opts // "")}
+                + (if .udp_over_tcp == true then {udp_over_tcp: {enabled: true, version: 2}} else {} end)'
+            return
+        fi ;;
+    esac
+    local password=$(json_get_value "$config_data" "password")
+    local method=$(json_get_value "$config_data" "method")
+    local udp_over_tcp=$(json_get_bool "$config_data" "udp_over_tcp")
+    [ -z "$method" ] && method="chacha20-ietf-poly1305"
+    # jq gave it unescaped, the line below is put together as text
+    case "$password" in *[\"\\]*) password=$(json_escape "$password") ;; esac
+    # udp_over_tcp: default false, unless explicitly set to true
+    if [ "$udp_over_tcp" = "true" ]; then
+        echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\",\"udp_over_tcp\":{\"enabled\":true,\"version\":2}}"
+    else
+        echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\"}"
+    fi
+}
+
 # Generate outbound JSON for different protocols
 generate_outbound_json() {
     local config_file="$1"
@@ -1212,16 +1294,7 @@ generate_outbound_json() {
     
     case "$protocol" in
         shadowsocks)
-            local password=$(json_get_value "$config_data" "password")
-            local method=$(json_get_value "$config_data" "method")
-            local udp_over_tcp=$(json_get_bool "$config_data" "udp_over_tcp")
-            [ -z "$method" ] && method="chacha20-ietf-poly1305"
-            # udp_over_tcp: default false, unless explicitly set to true
-            if [ "$udp_over_tcp" = "true" ]; then
-                echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\",\"udp_over_tcp\":{\"enabled\":true,\"version\":2}}"
-            else
-                echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\"}"
-            fi
+            ss_outbound_json
             ;;
         vless)
             local uuid=$(json_get_value "$config_data" "uuid")
@@ -1434,15 +1507,7 @@ generate_outbound_json() {
             ;;
         *)
             # Fallback to shadowsocks
-            local password=$(json_get_value "$config_data" "password")
-            local method=$(json_get_value "$config_data" "method")
-            local udp_over_tcp=$(json_get_bool "$config_data" "udp_over_tcp")
-            [ -z "$method" ] && method="chacha20-ietf-poly1305"
-            if [ "$udp_over_tcp" = "true" ]; then
-                echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\",\"udp_over_tcp\":{\"enabled\":true,\"version\":2}}"
-            else
-                echo "{\"type\":\"shadowsocks\",\"tag\":\"$tag\",\"server\":\"$server\",\"server_port\":$server_port,\"method\":\"$method\",\"password\":\"$password\"}"
-            fi
+            ss_outbound_json
             ;;
     esac
 }
@@ -1756,17 +1821,81 @@ url_decode() {
     printf '%b' "${encoded//%/\\x}"
 }
 
-# Parse Shadowsocks URL: ss://base64(method:password)@server:port#name
+# B74: percent-decoding that leaves a backslash and a lone "%" as they are
+# (url_decode would take "\n" or "\;" of the plugin settings for an escape)
+url_decode_strict() {
+    printf '%b' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
+}
+
+# A string as it goes between the quotes of JSON
+json_escape() {
+    local q=$(printf '%s' "$1" | jq -Rs .)
+    q="${q#\"}"
+    printf '%s' "${q%\"}"
+}
+
+# B74: the plugin of a Shadowsocks server, $1 — its name, $2 — its settings ("host=..;path=..",
+# ";", "=" and "\" inside a value are escaped with "\"). Sets SS_PLUGIN and SS_PLUGIN_OPTS as
+# sing-box takes them, or SS_PLUGIN_ERR, a key of the panel. What sing-box would refuse at the
+# start (tried on 1.14.6-extended-2.7.4) is refused here, before it is saved
+ss_plugin_check() {
+    SS_PLUGIN="$1"; SS_PLUGIN_OPTS="$2"; SS_PLUGIN_ERR=""
+    local seg bad=""
+    case "$SS_PLUGIN" in
+        ''|none) SS_PLUGIN=""; SS_PLUGIN_OPTS=""; return 0 ;;
+        v2ray-plugin|obfs-local) ;;
+        simple-obfs) SS_PLUGIN=obfs-local ;;
+        *) SS_PLUGIN_ERR="errors.ssPluginUnsupported|$(printf '%s' "$SS_PLUGIN" | tr -cd 'A-Za-z0-9._-' | cut -c1-32)"; return 1 ;;
+    esac
+    if [ "$(printf '%s' "$SS_PLUGIN_OPTS" | tr -d '\000-\037\177' | wc -c)" -ne "$(printf '%s' "$SS_PLUGIN_OPTS" | wc -c)" ]; then
+        SS_PLUGIN_ERR="errors.ssPluginOptions|$SS_PLUGIN"
+        return 1
+    fi
+    # for sing-box any "tls=" switches TLS on, "tls=false" too
+    SS_PLUGIN_OPTS=$(printf ';%s' "$SS_PLUGIN_OPTS" | sed 's/;tls=\(false\|0\);/;/; s/;tls=\(false\|0\)$//; s/^;//')
+    [ -n "$SS_PLUGIN_OPTS" ] || return 0
+    # escaped characters cannot split anything: out of the way of the checks. One ";" at the end is fine
+    bad=$(printf '%s' "$SS_PLUGIN_OPTS" | sed 's/\\./_/g; s/;$//' | tr ';' '\n' | while IFS= read -r seg || [ -n "$seg" ]; do
+        case "$seg" in ''|=*|*\\) echo "$seg;"; continue ;; esac
+        case "$SS_PLUGIN:$seg" in
+            v2ray-plugin:mode=websocket) ;;
+            v2ray-plugin:mode|v2ray-plugin:mode=*) echo "$seg" ;;
+            v2ray-plugin:mux=*[!0-9]*|v2ray-plugin:mux=) echo "$seg" ;;
+            # a certificate lies in a file of another device
+            v2ray-plugin:cert=*|v2ray-plugin:certRaw=*) echo "${seg%%=*}" ;;
+            v2ray-plugin:path=*%*) printf '%s' "$seg" | sed 's/%[0-9A-Fa-f][0-9A-Fa-f]//g' | grep -q '%' && echo "$seg" ;;
+            obfs-local:obfs=http|obfs-local:obfs=tls) ;;
+            obfs-local:obfs|obfs-local:obfs=*) echo "$seg" ;;
+        esac
+    done | head -1)
+    [ -z "$bad" ] && return 0
+    SS_PLUGIN_ERR="errors.ssPluginOptions|$(printf '%s' "$bad" | tr -cd 'A-Za-z0-9._=;%/-' | cut -c1-40)"
+    return 1
+}
+
+# B74: a JSON list of servers from a subscription that is not a list of links: the plugins are
+# checked, a server whose plugin does not work here is left out, as such a link is
+ss_plugin_filter() {
+    local all=$(cat) i
+    case "$all" in *'"plugin"'*) ;; *) printf '%s\n' "$all"; return ;; esac
+    for i in $(printf '%s' "$all" | jq -r 'to_entries[] | select(.value.plugin != null) | .key' 2>/dev/null); do
+        if ss_plugin_check "$(printf '%s' "$all" | jq -r ".[$i].plugin")" "$(printf '%s' "$all" | jq -r ".[$i].plugin_opts // \"\"")"; then
+            all=$(printf '%s' "$all" | jq -c --argjson i "$i" --arg p "$SS_PLUGIN" --arg o "$SS_PLUGIN_OPTS" \
+                'if $p == "" then del(.[$i].plugin, .[$i].plugin_opts, .[$i].udp_over_tcp) else .[$i].plugin = $p | .[$i].plugin_opts = $o end')
+        else
+            all=$(printf '%s' "$all" | jq -c --argjson i "$i" '.[$i] = null')
+        fi
+    done
+    printf '%s' "$all" | jq -c 'map(select(. != null))'
+}
+
+# Parse Shadowsocks URL (SIP002): ss://userinfo@server:port/?plugin=name%3Bsettings#name, where
+# userinfo is base64(method:password) or method:password with percent-encoding;
+# and the old form ss://base64(method:password@server:port)#name
 parse_ss_url() {
     local url="$1"
     local data="${url#ss://}"
-    local name=""
-    
-    # Check for v2ray-plugin (not supported)
-    if echo "$data" | grep -qi 'plugin='; then
-        echo "{\"error\":\"Shadowsocks with plugin (v2ray-plugin) is not supported. Use Trojan or VMess with WebSocket.\"}"
-        return
-    fi
+    local name="" query="" plugin="" uot=""
     
     # Extract name (after #)
     if echo "$data" | grep -q '#'; then
@@ -1775,40 +1904,76 @@ parse_ss_url() {
         data=$(echo "$data" | sed 's/#.*//')
     fi
     
-    # Remove parameters after ? (if any)
-    data=$(echo "$data" | sed 's/?.*//')
+    # Parameters after ?: only the plugin matters (B74)
+    case "$data" in
+        *\?*) query=$(printf '%s' "${data#*\?}" | tr '&' '\n'); data="${data%%\?*}" ;;
+    esac
+    plugin=$(printf '%s\n' "$query" | sed -n 's/^[Pp][Ll][Uu][Gg][Ii][Nn]=//p' | head -1)
+    plugin=$(url_decode_strict "$plugin")
+    case "$plugin" in
+        *\;*) ss_plugin_check "${plugin%%;*}" "${plugin#*;}" ;;
+        *) ss_plugin_check "$plugin" "" ;;
+    esac || { echo "{\"error\":\"$SS_PLUGIN_ERR\"}"; return; }
+    # the settings of the plugin written in another way (Shadowrocket): not without them
+    if printf '%s\n' "$query" | grep -qi '^[a-z0-9-]*-plugin='; then
+        echo "{\"error\":\"errors.ssPluginOptions|$(printf '%s\n' "$query" | sed -n 's/^\([A-Za-z0-9-]*-plugin=\).*/\1/p' | head -1)\"}"
+        return
+    fi
     
-    local server="" port="" method="" password=""
+    local server="" port="" method="" password="" hostport=""
     
-    # Format 1: base64(method:password)@server:port
+    # Format 1: userinfo@server:port
     if echo "$data" | grep -q '@'; then
-        local userinfo=$(echo "$data" | sed 's/@.*//')
-        local hostport=$(echo "$data" | sed 's/.*@//')
+        local userinfo=$(printf '%s' "$data" | sed 's/@[^@]*$//')
+        hostport=$(printf '%s' "$data" | sed 's/.*@//; s|/.*||')
         
-        server=$(echo "$hostport" | sed 's/:.*//')
-        port=$(echo "$hostport" | sed 's/.*://')
-        
-        local decoded=$(base64_decode "$userinfo")
-        if [ -n "$decoded" ]; then
-            method=$(echo "$decoded" | cut -d: -f1)
-            password=$(echo "$decoded" | cut -d: -f2-)
-        fi
+        case "$userinfo" in
+            *:*) ;;
+            *) userinfo=$(url_decode_strict "$userinfo") ;;
+        esac
+        case "$userinfo" in
+            *:*)
+                # as plain text; a base64 never has ":"
+                method=$(url_decode_strict "${userinfo%%:*}")
+                password=$(url_decode_strict "${userinfo#*:}")
+                ;;
+            *)
+                local decoded=$(base64_decode "$userinfo")
+                if [ -n "$decoded" ]; then
+                    method=$(echo "$decoded" | cut -d: -f1)
+                    password=$(echo "$decoded" | cut -d: -f2-)
+                fi
+                ;;
+        esac
     else
         # Format 2: base64(method:password@server:port)
         local decoded=$(base64_decode "$data")
         if [ -n "$decoded" ]; then
             method=$(echo "$decoded" | cut -d: -f1)
             local rest=$(echo "$decoded" | cut -d: -f2-)
-            password=$(echo "$rest" | sed 's/@.*//')
-            server=$(echo "$rest" | sed 's/.*@//' | sed 's/:.*//')
-            port=$(echo "$rest" | sed 's/.*://')
+            password=$(echo "$rest" | sed 's/@[^@]*$//')
+            hostport=$(echo "$rest" | sed 's/.*@//; s|/.*||')
         fi
     fi
+    case "$hostport" in
+        \[*\]:*) server="${hostport%%\]*}"; server="${server#\[}"; port="${hostport##*\]:}" ;;
+        *) server="${hostport%%:*}"; port="${hostport##*:}" ;;
+    esac
+    case "$port" in ''|*[!0-9]*) return ;; esac
     
     [ -z "$name" ] && name="$server:$port"
     
-    if [ -n "$server" ] && [ -n "$port" ] && [ -n "$password" ]; then
-        echo "{\"protocol\":\"shadowsocks\",\"name\":\"$name\",\"server\":\"$server\",\"server_port\":$port,\"method\":\"$method\",\"password\":\"$password\"}"
+    # UDP goes through v2ray-plugin only inside TCP. With simple-obfs it goes past the plugin
+    # straight to the server, and an ordinary server does not know UDP inside TCP (an extension
+    # of sing-box). uot=1 / uot=0 is our own mark of a link whose owner chose otherwise
+    [ "$SS_PLUGIN" = v2ray-plugin ] && uot=1
+    case "$(printf '%s\n' "$query" | sed -n 's/^uot=//p' | head -1)" in 1) uot=1 ;; 0) uot="" ;; esac
+    
+    if [ -n "$server" ] && [ -n "$password" ]; then
+        jq -c -n --arg name "$name" --arg server "$server" --arg port "$port" --arg method "$method" --arg password "$password" \
+            --arg plugin "$SS_PLUGIN" --arg opts "$SS_PLUGIN_OPTS" --arg uot "$uot" \
+            '{protocol: "shadowsocks", name: $name, server: $server, server_port: ($port | tonumber), method: $method, password: $password}
+             + (if $plugin != "" then {plugin: $plugin, plugin_opts: $opts} + (if $uot == "1" then {udp_over_tcp: true} else {} end) else {} end)'
     fi
 }
 
@@ -2197,7 +2362,13 @@ config_to_link() {
             userinfo=$(printf '%s:%s' "$(cfg_get "$f" method)" "$(cfg_get "$f" password)" \
                 | base64 2>/dev/null | tr -d '\n')
             [ -n "$userinfo" ] || return 1
-            printf 'ss://%s@%s:%s#%s\n' "$userinfo" "$server" "$port" "$label"
+            case "$server" in *:*) server="[$server]" ;; esac
+            # B74: the plugin with its settings, percent-encoded as one value
+            local plugin=$(jq -r 'if (.plugin // "") == "" then empty else
+                "/?plugin=" + ((.plugin + (if (.plugin_opts // "") == "" then "" else ";" + .plugin_opts end)) | @uri)
+                + (if (.udp_over_tcp == true) == (.plugin == "v2ray-plugin") then ""
+                   elif .udp_over_tcp == true then "&uot=1" else "&uot=0" end) end' "$f" 2>/dev/null)
+            printf 'ss://%s@%s:%s%s#%s\n' "$userinfo" "$server" "$port" "$plugin" "$label"
             ;;
         vless|trojan)
             local _q="" cred sec pbk sid path

@@ -40,6 +40,9 @@ fi
 
 _api="http://127.0.0.1:9090"
 
+# B68: who does not answer, since when and why, for the panel; its own pace, in the background
+[ -x "$VPN_MANAGER_HOME/scripts/server-state.sh" ] && "$VPN_MANAGER_HOME/scripts/server-state.sh" tick </dev/null >/dev/null 2>&1 &
+
 # B65: a set of servers "by priority" is a selector vp-gN = [#1, #2, #3…]; the first one that
 # answers carries the traffic. sing-box has no group for that: urltest goes by speed, and its
 # "fallback" group has no check of its own (it learns of a dead server from connections that
@@ -98,6 +101,33 @@ grp_alive() {
     r=$(printf '%s\n' "$r" | sed '$d')
     [ -n "$r" ] && printf '%s' "$r" | jq -e 'type == "object"' >/dev/null 2>&1 || return 1
     printf '%s' "$r" | jq -r 'to_entries[] | select((.value | type) == "number" and .value > 0) | .key' 2>/dev/null
+}
+
+# B71: a whole check of a "fastest" group (urltest). A server that hangs — takes the connection
+# and never answers — outlasts the check, and then sing-box keeps its old good result and may
+# go on using it, or move the traffic onto it. Only a test of that very server makes sing-box
+# forget the result, and the group leaves it at once. So whoever kept silent here and still
+# has a good result is tested alone, and the one the group stands on too: after a check that
+# somebody outlasted sing-box does not choose anew by itself. Six at most, that one and the
+# fastest by the old results: those the group would take next. With many servers most of the
+# silent ones have simply not had their turn in the check, and testing them all would cost
+# megabytes. Prints the living ones and returns 1 like grp_alive
+grp_check() {
+    local up x pids=""
+    up=$(grp_alive "$1") || return 1
+    # nobody at all: also the answer of a busy sing-box, it says nothing about the servers
+    [ -n "$up" ] || return 0
+    for x in $(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r --arg g "$1" --arg up "$up" '
+            .proxies as $p | ($up | split("\n")) as $u | $p[$g].now as $now
+            | [$p[$g].all[]? | select(. as $m | $u | index($m) | not)
+               | {m: ., d: (if . == $now then 0.5 else (($p[.].history // []) | .[-1].delay // 0) end)} | select(.d > 0)]
+            | sort_by(.d) | .[:6][].m' 2>/dev/null); do
+        srv_state "$x" 6000 >/dev/null &
+        pids="$pids $!"
+    done
+    # (only these: server-state.sh runs in the background too, and for much longer)
+    [ -z "$pids" ] || wait $pids
+    printf '%s\n' "$up"
 }
 
 # Switch a selector; success only when sing-box confirms it (204)
@@ -205,26 +235,77 @@ plock_dead() {
 }
 _tried=" "
 # B67: how often sing-box itself checks the "fastest" groups, minutes. With a rare check a
-# dead server would stay chosen until the next one (up to an hour). So the server that
-# carries the traffic is still tried here every minute, and only when it is dead the whole
-# group is checked at once: sing-box then takes the fastest of the living ones
+# dead server would stay chosen until the next one (up to an hour; with the interval of
+# 1 minute — over two: sing-box skips every other check, the last result is a moment too
+# fresh for it). So the server that carries the traffic is watched here every minute, and only
+# when it is dead the whole group is checked at once: sing-box then takes the fastest of the
+# living ones. B71: never the whole group first. While that check waits for a server that
+# hangs, sing-box skips its own one, and the group stayed on a dead server for minutes
 _iv=$(jq -r '.multi_interval // 1' "$VPN_MANAGER_HOME/settings.json" 2>/dev/null)
 case "$_iv" in 1|2|5|10|15|30|60) ;; *) _iv=1 ;; esac
 
-# The state of the server a group has chosen, tried once per run however many sets use it
-# (the priority sets, which share the list of the tried ones, are seen to before this)
-grp_now_state() {
-    local n s
-    n=$(curl -s -m 5 "$_api/proxies/$1" 2>/dev/null | jq -r '.now // empty' 2>/dev/null)
-    [ -n "$n" ] || { _gs='?'; return; }
-    case "$_tried" in
-        *" $n:1 "*) _gs=1 ;;
-        *" $n:0 "*) _gs=0 ;;
-        *" $n:? "*) _gs='?' ;;
-        # one try is enough: a "no" only leads to the check of the whole group
-        *) _gs=$(srv_state "$n" 6000); _tried="$_tried$n:$_gs " ;;
-    esac
+# This comes first, before the priority sets: with dead servers those take most of a minute,
+# and a hung server must be left within the minute. The test itself moves the group off it;
+# what is left for later is only the check of the whole group. For the same reason all the
+# current servers are tried side by side. Each is tried once however many sets use it: sing-box
+# takes the group off a server at the first failed test, a second one could not take that
+# back, so this one waits long enough (8 s) for a server that is only slow. The priority sets
+# want three tries for a "no", so only the living ones go to their list of the tried ones.
+# "<group>:<state>" in _grps
+#
+# vpn-auto counts only when it carries the home ("fastest"), not as a stand-in. With the
+# interval of 1 minute it is not tested here while all is well: sing-box tests all its
+# servers every other minute, and one more result of the current server alone, compared with
+# the older ones of the others, made the group change servers twice as often. A server that
+# hangs is seen for free by the connections of the home: they get no answer. Then a request
+# through the group itself has to fail too (it leaves no result in sing-box, so a healthy
+# server is not touched), and only after that comes the test that moves the group.
+# Nobody at home uses the VPN — nothing is seen, and the check of sing-box finds it later
+#
+# "vpn" goes round a server that has just failed for a second, so with a busy home many
+# connections, and our request, get through by another one. It names the last one that worked
+vpn_by_auto() { [ "$(curl -s -m 5 "$_api/proxies/vpn" 2>/dev/null | jq -r '.now // empty' 2>/dev/null)" = vpn-auto ]; }
+auto_suspect() {
+    local half=true
+    vpn_by_auto || half=false
+    # new TCP connections of the last half a minute: half of them or more have got nothing
+    # (when others already carry the traffic, one is enough)
+    curl -s -m 5 "$_api/connections" 2>/dev/null | jq -e --argjson now "$(date +%s)" --argjson half $half '
+        [.connections[]? | select(.metadata.network == "tcp" and (.chains[0] == "vpn" or (.chains | index("vpn-auto"))))
+         | ($now - (.start | .[:19] + "Z" | fromdateiso8601)) as $age | select($age >= 3 and $age <= 30) | .download == 0]
+        | (map(select(.)) | length) as $silent | $silent > 0 and (($half | not) or $silent * 2 >= length)' >/dev/null 2>&1 || return 1
+    # (health-check-in always goes to the shared group; plain HTTP, a few hundred bytes)
+    [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' --socks5-hostname 127.0.0.1:2080 http://www.gstatic.com/generate_204 2>/dev/null)" = 204 ] || return 0
+    ! vpn_by_auto
 }
+_grps=" "
+_auto=""
+jq -e '.mode == "multi" and .strategy == "fastest"' "$MULTI_FILE" >/dev/null 2>&1 && _auto=vpn-auto
+_try_auto="$_auto"
+[ -n "$_auto" ] && [ "$_iv" = 1 ] && { auto_suspect || _try_auto=""; }
+_nows=$(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r --arg a "$_try_auto" '.proxies | to_entries[]
+    | select((.key == $a or (.key | startswith("vg-") or startswith("vge-"))) and (.value.now // "") != "") | "\(.key) \(.value.now)"' 2>/dev/null)
+_sus=""
+[ "$_iv" = 1 ] && _sus=$(printf '%s\n' "$_nows" | sed -n 's/^vpn-auto //p')
+if [ -n "$_nows" ]; then
+    _states=$(printf '%s\n' "$_nows" | cut -d' ' -f2 | sort -u | {
+        _n=0
+        while read -r _t; do
+            # (after the two signs above 5 s are enough, and the minute is not outlasted)
+            _ms=8000; [ "$_t" = "$_sus" ] && _ms=5000
+            { _s=$(srv_state "$_t" $_ms </dev/null); echo "$_t $_s"; } &
+            _n=$((_n + 1)); [ $((_n % 6)) -eq 0 ] && wait
+        done
+        wait
+    })
+    while read -r _g _t; do
+        _s=$(printf '%s\n' "$_states" | awk -v t="$_t" '$1 == t { print $2; exit }')
+        _grps="$_grps$_g:${_s:-?} "
+        case "$_s:$_tried" in 1:*" $_t:1 "*) ;; 1:*) _tried="$_tried$_t:1 " ;; esac
+    done <<X
+$_nows
+X
+fi
 
 # sing-box checks a group once when it starts. A server that missed that check (no internet
 # yet at boot, a slow handshake) would stay "not checked" until the next one. So with a rare
@@ -241,7 +322,7 @@ if [ "$_iv" -gt 1 ] && [ -n "$_sb" ]; then
         mkdir -p /tmp/vpn-manager
         echo "$_sb $((_sn + 1))" > "$_sf"
         for _g in $(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r '.proxies | keys[] | select(. == "vpn-auto" or startswith("vg-") or startswith("vge-"))' 2>/dev/null); do
-            [ -n "$(grp_alive "$_g")" ] && _any=1
+            [ -n "$(grp_check "$_g")" ] && _any=1
         done
         [ -n "$_any" ] || echo "$_sb $_sn" > "$_sf"
     fi
@@ -277,20 +358,19 @@ for _sel in $(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r '.proxies | keys[
     [ -n "$_x" ] && [ -n "$_now" ] || continue
     # a set by priority was seen to above; x-none is the closed way, there is nothing to check
     case "$_x" in vp-*|x-none) continue ;; esac
-    # a dedicated group is fine while any of its servers answers (the group check also
-    # tells urltest which one); a single server must answer itself
+    # a dedicated group is fine while any of its servers answers (the check of the whole
+    # group, made when its current server is dead, also tells urltest which one); a single
+    # server must answer itself
     case "$_x" in
         vg-*)
             # sing-box answers a group check with {} while its own minute check of that group runs —
             # that is "busy", not "dead": ask again, then server by server (a false "dead" sent the
             # domains to the shared group for a minute several times an hour, 27.10)
             _ok='?'
-            if [ "$_iv" -gt 1 ]; then
-                grp_now_state "$_x"
-                [ "$_gs" = 1 ] && _ok=1
-            fi
+            case "$_grps" in *" $_x:1 "*) _ok=1 ;; esac
             [ "$_ok" = 1 ] || for _try in 1 2; do
-                [ -n "$(grp_alive "$_x")" ] && { _ok=1; break; }
+                # (remembered: the same set may serve entries of another kind too)
+                [ -n "$(grp_check "$_x")" ] && { _ok=1; _grps="$_grps$_x:1 "; break; }
                 sleep 3
             done
             if [ "$_ok" != 1 ]; then
@@ -304,9 +384,10 @@ for _sel in $(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r '.proxies | keys[
                     esac
                 done
             fi ;;
-        *)  _ok=$(srv_state_tries "$_x" 8000 2)
-            # "equal": the dead server is the one the race has chosen, let it choose again
-            case "$_x" in vge-*) [ "$_ok" = 0 ] && [ "$_iv" -gt 1 ] && grp_alive "$_x" >/dev/null ;; esac ;;
+        # "equal": this way has nothing to switch to. The dead server is the one the race has
+        # chosen, let it choose again
+        vge-*) case "$_grps" in *" $_x:0 "*) grp_check "$_x" >/dev/null ;; esac; continue ;;
+        *)  _ok=$(srv_state_tries "$_x" 8000 2) ;;
     esac
     case "$_ok" in
         1) _want="$_x" ;;
@@ -319,13 +400,10 @@ for _sel in $(curl -s -m 5 "$_api/proxies" 2>/dev/null | jq -r '.proxies | keys[
 done
 
 jq -e '.mode == "multi"' "$MULTI_FILE" >/dev/null 2>&1 || exit 0
-# "fastest" (B42): no main server to watch, sing-box picks the server itself. When it does
-# that rarely (B67), a chosen server that died is caught here
-if jq -e '.strategy == "fastest"' "$MULTI_FILE" >/dev/null 2>&1; then
-    if [ "$_iv" -gt 1 ]; then
-        grp_now_state vpn-auto
-        [ "$_gs" = 0 ] && grp_alive vpn-auto >/dev/null && log "The fastest server does not answer, all servers checked again"
-    fi
+# "fastest" (B42): no main server to watch, sing-box picks the server itself. A chosen server
+# that died was caught above, now all of them are checked
+if [ -n "$_auto" ]; then
+    case "$_grps" in *" $_auto:0 "*) grp_check "$_auto" >/dev/null && log "The fastest server does not answer, all servers checked again" ;; esac
     exit 0
 fi
 mkdir -p /tmp/vpn-manager
@@ -341,7 +419,8 @@ now=$(curl -s -m 3 "$CLASH_API/proxies/vpn-main" | jq -r '.now // empty' 2>/dev/
 alive() { curl -s -m 8 "$CLASH_API/proxies/$1/delay?url=$URL&timeout=6000" | jq -e '(.delay // 0) > 0' >/dev/null 2>&1; }
 
 # fastest server that answers now, other than $1. sing-box answers {} while its own
-# minute check of the group is running, so ask twice; then take the group's own pick
+# minute check of the group is running, so ask twice; then take the group's own pick, if it
+# answers: the pick may rest on an old result of a server that hangs (B71)
 best_other() {
     local r="" i
     for i in 1 2; do
@@ -350,7 +429,10 @@ best_other() {
         [ -n "$r" ] && break
         sleep 3
     done
-    [ -n "$r" ] || r=$(curl -s -m 3 "$CLASH_API/proxies/vpn-auto" | jq -r --arg x "$1" '.now // empty | select(. != $x)' 2>/dev/null)
+    if [ -z "$r" ]; then
+        r=$(curl -s -m 3 "$CLASH_API/proxies/vpn-auto" | jq -r --arg x "$1" '.now // empty | select(. != $x)' 2>/dev/null)
+        [ -n "$r" ] && { alive "$r" || r=""; }
+    fi
     echo "$r"
 }
 

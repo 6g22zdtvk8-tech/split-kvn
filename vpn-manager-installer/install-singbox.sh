@@ -1473,6 +1473,12 @@ install_vpn_manager() {
         sed -i 's/\r$//' "$VPN_MANAGER_HOME/scripts/multi-health.sh"
         log_ok "Multi-mode health check installed"
     fi
+    # B68: the state of every server for the panel
+    if [ -f "$SCRIPT_DIR/scripts/server-state.sh" ]; then
+        cp "$SCRIPT_DIR/scripts/server-state.sh" "$VPN_MANAGER_HOME/scripts/"
+        chmod +x "$VPN_MANAGER_HOME/scripts/server-state.sh"
+        sed -i 's/\r$//' "$VPN_MANAGER_HOME/scripts/server-state.sh"
+    fi
 
     if [ -f "$SCRIPT_DIR/scripts/failover-daemon.sh" ]; then
         cp "$SCRIPT_DIR/scripts/failover-daemon.sh" "$VPN_MANAGER_HOME/scripts/"

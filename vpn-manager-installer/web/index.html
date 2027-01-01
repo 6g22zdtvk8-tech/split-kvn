@@ -217,6 +217,7 @@
                     <path d="M7 11V7a5 5 0 0110 0v4"/>
                 </svg>
                 <span data-i18n="tab.vpn">VPN Configs</span>
+                <em class="tab-short" data-i18n="tab.short.vpn">vpn</em>
             </button>
             <button class="tab" data-tab="domains">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -224,6 +225,7 @@
                     <path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>
                 </svg>
                 <span data-i18n="tab.domains">Domains</span>
+                <em class="tab-short" data-i18n="tab.short.sites">sites</em>
             </button>
             <button class="tab" data-tab="devpolicy">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -231,6 +233,7 @@
                     <line x1="12" y1="18" x2="12.01" y2="18"/>
                 </svg>
                 <span data-i18n="tab.devpolicy">Device policies</span>
+                <em class="tab-short" data-i18n="tab.short.devices">devices</em>
             </button>
             <div class="tab-separator"></div>
             <button class="tab" data-tab="server">
@@ -241,6 +244,7 @@
                     <circle cx="6" cy="18" r="1" fill="currentColor"/>
                 </svg>
                 <span data-i18n="tab.server">VPN Server</span>
+                <em class="tab-short" data-i18n="tab.short.server">server</em>
             </button>
         </nav>
 
@@ -248,8 +252,20 @@
         <main class="content">
             <!-- VPN Configurations Tab -->
             <section id="tab-vpn" class="tab-content active">
+                <!-- B68: several connections — two pages (homeLayout); hidden with one server -->
+                <div class="home-nav" id="home-nav">
+                    <div class="home-mode"><span data-i18n="home.modeText">Several servers work, one replaces another when it fails.</span>
+                        <button type="button" class="lt-link" id="home-single"><span data-i18n="home.toSingle">Switch to one server</span></button></div>
+                    <div class="subtabs home-tabs" role="tablist">
+                        <button type="button" class="subtab" role="tab" id="home-tab-active" data-home="active" aria-controls="home-active" data-i18n="home.active">Active connections</button>
+                        <button type="button" class="subtab" role="tab" id="home-tab-all" data-home="all" aria-controls="home-all" data-i18n="home.all">All servers</button>
+                    </div>
+                </div>
+                <div id="home-active">
                 <!-- Status Card -->
-                <div class="status-card" id="vpn-status-card">
+                <div class="status-card hometile" id="vpn-status-card">
+                    <button type="button" class="tile-head" data-tile="status" aria-expanded="false"><span class="multi-dot" id="tile-dot-status"></span><span class="tile-text"><strong id="tile-title-status">VPN</strong><small id="tile-sum-status"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
+                    <div class="tile-power" id="tile-power"><span id="tile-power-text"></span></div>
                     <div class="status-card-header">
                         <h3 data-i18n="vpn.status">VPN Status</h3>
                         <div class="status-badge" id="status-badge">
@@ -287,7 +303,8 @@
                 </div>
 
                 <!-- System Monitor Card -->
-                <div class="status-card" id="system-monitor-card">
+                <div class="status-card hometile" id="system-monitor-card">
+                    <button type="button" class="tile-head" data-tile="system" aria-expanded="false"><span class="multi-dot" id="tile-dot-system"></span><span class="tile-text"><strong id="tile-title-system" data-i18n="home.system">Router</strong><small id="tile-sum-system"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
                     <div class="status-card-header">
                         <h3 data-i18n="system.monitor">System Monitor</h3>
                         <div class="status-card-actions">
@@ -342,7 +359,8 @@
                 </div>
 
                 <!-- Routing policies tile -->
-                <div class="routing-tile" id="routing-tile">
+                <div class="routing-tile hometile" id="routing-tile">
+                    <button type="button" class="tile-head" data-tile="nets" aria-expanded="false"><span class="multi-dot" id="tile-dot-nets"></span><span class="tile-text"><strong id="tile-title-nets" data-i18n="home.nets">Home networks</strong><small id="tile-sum-nets"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
                     <div class="routing-tile-header" id="routing-tile-header">
                         <div class="routing-header-segments" id="routing-header-segments">
                             <!-- Filled dynamically: compact badges -->
@@ -370,8 +388,10 @@
                     </div>
                 </div>
 
+                </div>
+
                 <!-- Configuration list -->
-                <div class="section">
+                <div class="section" id="home-all">
                     <div class="section-header">
                         <h2 data-i18n="vpn.servers">VPN Servers</h2>
                         <div class="section-actions">
@@ -444,43 +464,43 @@
                     <!-- B28: servers that left their subscription (filled by renderServerNotices) -->
                     <div class="server-notices hidden" id="server-notices"></div>
 
-                    <!-- Several-connections tile: replaces the failover tile in multi mode (filled by renderMultiUI) -->
-                    <div class="auto-update-tile multi-tile hidden" id="multi-tile">
-                        <div class="auto-update-header multi-header">
-                            <div class="multi-title">
-                                <strong data-i18n="multi.tileTitle">Active connections</strong>
-                                <span class="multi-counter" id="multi-counter" data-i18n-title="multi.counterTitle">0 / 64</span>
-                                <span class="auto-update-loader hidden" id="multi-loader">
-                                    <svg class="spinner" viewBox="0 0 24 24" width="16" height="16">
-                                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" fill="none" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
-                                    </svg>
-                                </span>
-                            </div>
-                            <div class="auto-update-actions">
-                                <button class="btn btn-sm btn-secondary" id="multi-check-btn" data-i18n-title="multi.checkNowTitle"></button>
-                            </div>
-                        </div>
-                        <!-- B42: who leads — the main server, or the fastest by the regular check;
-                             the switch threshold sits next to it and wraps below on a narrow screen -->
-                        <div class="multi-strategy-row">
-                            <div class="multi-strategy" id="multi-strategy" role="radiogroup">
+                    <!-- Several-connections tile: replaces the failover tile in multi mode (filled by renderMultiUI;
+                         homeLayout puts it under the VPN tile) -->
+                    <div class="status-card hometile hidden" id="multi-tile">
+                        <button type="button" class="tile-head" data-tile="active" aria-expanded="false"><span class="multi-dot" id="tile-dot-active"></span><span class="tile-text"><strong id="tile-title-active" data-i18n="multi.tileTitle">Active connections</strong><small id="tile-sum-active"></small></span><span class="lt-fold-arrow" aria-hidden="true"></span></button>
+                        <div class="tile-body">
+                            <!-- B42: who leads — the main server, or the fastest by the regular check -->
+                            <p class="ltm-note" data-i18n="home.which">Which server to use:</p>
+                            <div class="multi-strategy lt-seg" id="multi-strategy" role="radiogroup">
                                 <button type="button" class="multi-strategy-btn active" role="radio" aria-checked="true" data-multi-strategy="primary" data-i18n="multi.strategyPrimary">Main server</button>
                                 <button type="button" class="multi-strategy-btn" role="radio" aria-checked="false" data-multi-strategy="fastest" data-i18n="multi.strategyFastest">Fastest</button>
                             </div>
-                            <div class="multi-tolerance" id="multi-tolerance">
+                            <p class="ltm-note" id="multi-strategy-hint"></p>
+                            <label class="multi-tolerance" id="multi-tolerance">
                                 <span data-i18n="multi.tolBefore">Switch to another server when it is faster by</span>
                                 <select class="lt-select" id="multi-tolerance-select"></select>
                                 <span data-i18n="multi.tolAfter">ms</span>
+                            </label>
+                            <div class="multi-bar"><h4 id="multi-ok-title"></h4>
+                                <span class="auto-update-loader hidden" id="multi-loader"><span class="btn-spinner"></span></span>
+                                <button type="button" class="btn btn-secondary" id="multi-check-btn" data-i18n-title="multi.checkNowTitle"></button></div>
+                            <label class="multi-sort"><span data-i18n="home.sort">Show</span>
+                                <select class="lt-select" id="multi-sort">
+                                    <option value="add" data-i18n="home.sortAdd">in the order of adding</option>
+                                    <option value="speed" data-i18n="home.sortSpeed">by speed</option>
+                                    <option value="name" data-i18n="home.sortName">by name</option>
+                                    <option value="country" data-i18n="home.sortCountry">by country</option>
+                                </select></label>
+                            <div class="multi-list" id="multi-list"></div>
+                            <div class="multi-foot" id="multi-foot">
+                                <label class="multi-tolerance" id="multi-interval">
+                                    <span data-i18n="multi.ivBefore">Check the servers</span>
+                                    <select class="lt-select" id="multi-interval-select"></select>
+                                </label>
+                                <button type="button" class="help-q" id="multi-iv-help" data-i18n-title="help.what" aria-expanded="false">?</button>
                             </div>
-                            <div class="multi-tolerance" id="multi-interval">
-                                <span data-i18n="multi.ivBefore">Check the servers</span>
-                                <select class="lt-select" id="multi-interval-select"></select>
-                                <span class="multi-interval-hint" data-i18n="multi.ivHint">Rarer checks save mobile traffic (one check is about 16 KB per server), but which server is the fastest is then known less often.</span>
-                            </div>
+                            <div class="auto-update-info" id="multi-info"></div>
                         </div>
-                        <div class="multi-strategy-hint" id="multi-strategy-hint"></div>
-                        <div class="multi-list" id="multi-list"></div>
-                        <div class="auto-update-info" id="multi-info"></div>
                     </div>
                     
                     <!-- Auto-failover tile -->
@@ -537,11 +557,13 @@
                         </div>
                     </div>
                     
+                    <p class="lead-note home-lead" data-i18n="home.allLead">Tick the servers for the everyday work of the VPN.</p>
                     <div class="config-list" id="config-list">
                         <!-- Filled dynamically -->
                         <div class="loading" data-i18n="vpn.loadingConfigs">Loading configurations...</div>
                     </div>
                     
+                </div>
                     <!-- Multi mode: pending ticks, sticks to the bottom of the screen until applied -->
                     <div class="multi-apply-bar hidden" id="multi-apply-bar">
                         <div class="multi-apply-text">
@@ -553,7 +575,6 @@
                             <button class="btn btn-sm btn-primary" id="multi-apply-btn">Apply</button>
                         </div>
                     </div>
-                </div>
             </section>
 
             <!-- Domains Tab -->
@@ -633,21 +654,21 @@
                     </div>
 
                     <!-- B1: lists for the Direct primary / VPN primary modes (mode tab shared with Subnets tab) -->
-                    <p class="section-description list-lead" data-i18n-html="lists.leadBoth">Here are the domain lists for the Direct primary and VPN primary modes. The mode of each network is set on the main page, in the <a href="#routing-tile" class="list-segments-link" data-goto-segments>“Segments”</a> section.</p>
+                    <p class="section-description list-lead" data-i18n-html="lists.leadBoth">Here are the domain lists for the Direct primary and VPN primary modes. The mode of each network is set on the main page, in the <a href="#routing-tile" class="list-segments-link" data-goto-segments>“Home networks”</a> section.</p>
 
                     <div class="list-mode-tabs" role="tablist">
                         <button type="button" class="list-mode-tab active" role="tab" data-list-mode="split" aria-selected="true">
-                            <span class="list-mode-name" data-i18n="lists.modeSplit">Direct primary</span>
-                            <span class="list-mode-what" data-i18n="lists.modeSplitWhatBoth">these sites and addresses go through VPN</span>
+                            <span class="list-mode-name" data-i18n="lists.modeSplitPlain">Everything direct, the list through VPN</span>
+                            <span class="list-mode-what" data-i18n="lists.modeSplitName">Direct primary</span>
                         </button>
                         <button type="button" class="list-mode-tab" role="tab" data-list-mode="vpnprimary" aria-selected="false">
-                            <span class="list-mode-name" data-i18n="lists.modeVpnPrimary">VPN primary</span>
-                            <span class="list-mode-what" data-i18n="lists.modeVpnPrimaryWhatBoth">these sites and addresses go direct</span>
+                            <span class="list-mode-name" data-i18n="lists.modeVpnPrimaryPlain">Everything through VPN, the list direct</span>
+                            <span class="list-mode-what" data-i18n="lists.modeVpnPrimaryName">VPN primary</span>
                         </button>
                     </div>
 
                     <!-- Panel of the selected mode: editors work on listBinding[mode] -->
-                    <div class="list-mode-panel" id="list-mode-panel-domains" data-mode="split" role="tabpanel">
+                    <div class="list-mode-panel table-open" id="list-mode-panel-domains" data-mode="split" role="tabpanel">
                         <p class="list-mode-rule" id="list-mode-rule-domains"></p>
                         <div class="list-mode-row">
                             <span class="list-mode-label" data-i18n="lists.inModeNow">In this mode now</span>
@@ -661,6 +682,9 @@
                             </select>
                             <span class="list-mode-hint" id="list-other-hint-domains"></span>
                         </div>
+
+                        <!-- B68: what the table is for (ltLead) -->
+                        <p class="lead-note" id="lt-lead"></p>
 
                         <!-- B25: domains and subnets in one row of tabs -->
                         <nav class="subtabs lists-subtabs">
@@ -681,24 +705,21 @@
                         <div id="subtab-list-table" class="subtab-content active">
                             <div class="lt-toolbar">
                                 <label class="lt-search-wrap"><span class="lt-search-icon" aria-hidden="true">🔍</span>
-                                <input type="search" id="lt-search" class="lt-search" data-i18n-placeholder="lt.search" placeholder="Search: domain, subnet, group…" autocomplete="off"></label>
+                                <input type="search" id="lt-search" class="lt-search" data-i18n-placeholder="lt.search" placeholder="Find a site or a group" autocomplete="off"></label>
+                                <button type="button" class="btn btn-secondary" id="lt-filter-toggle" aria-expanded="false" aria-controls="lt-chips">Filters</button>
                                 <div class="lt-chips" id="lt-chips">
-                                    <button type="button" class="lt-chip active" data-lt-kind="all" data-i18n="lt.all">All</button>
-                                    <button type="button" class="lt-chip" data-lt-kind="domain" data-i18n="lt.domains">Domains</button>
-                                    <button type="button" class="lt-chip" data-lt-kind="subnet" data-i18n="lt.subnets">Subnets</button>
-                                    <span class="lt-chip-sep"></span>
-                                    <button type="button" class="lt-chip" data-lt-src="cloud" data-i18n="lt.cloud">Cloud</button>
-                                    <button type="button" class="lt-chip" data-lt-src="mine" data-i18n="lt.mine">Mine</button>
-                                    <button type="button" class="lt-chip" data-lt-off="1"><span data-i18n="lt.offOnly">Switched off</span> <span id="lt-off-count"></span></button>
-                                    <button type="button" class="lt-chip" data-lt-changed="1"><span data-i18n="lt.changedOnly">Changed</span> <span id="lt-changed-count"></span></button>
-                                    <span class="lt-chip-sep"></span>
-                                    <button type="button" class="lt-chip active" id="lt-group-toggle" data-i18n="lt.byGroups">By groups</button>
+                                    <button type="button" class="lt-chip active" data-lt-filter="all" data-i18n="lt.all">All</button>
+                                    <button type="button" class="lt-chip" data-lt-filter="mine" data-i18n="lt.mine">Mine</button>
+                                    <button type="button" class="lt-chip" data-lt-filter="cloud" data-i18n="lt.cloud">From the ready-made list</button>
+                                    <button type="button" class="lt-chip" data-lt-filter="off"><span data-i18n="lt.offOnly">Not used</span> <span class="lt-chip-n"></span></button>
+                                    <button type="button" class="lt-chip" data-lt-filter="own"><span data-i18n="lt.ownOnly">With chosen servers</span> <span class="lt-chip-n"></span></button>
                                 </div>
                             </div>
                             <!-- adding an own entry: behind a button, so it is not taken for a second search -->
                             <div class="lt-add">
-                                <button type="button" class="btn btn-sm btn-secondary" id="lt-add-open" data-i18n="lt.addOpen">+ Add a domain or subnet</button>
-                                <span class="lt-status" id="lt-status"></span>
+                                <button type="button" class="btn btn-secondary" id="lt-add-open" data-i18n="lt.addOpen">+ Add a site</button>
+                                <button type="button" class="btn btn-secondary" id="lt-fold-all" data-i18n="lt.expandAll">Expand all groups</button>
+                                <span class="lt-status" id="lt-status" role="status"></span>
                             </div>
                             <div class="lt-add-form hidden" id="lt-add-form">
                                 <span class="lt-add-label" data-i18n="lt.addLabel">New own entry:</span>
@@ -711,33 +732,30 @@
                                 <button type="button" class="btn btn-sm btn-primary" id="lt-add-btn" data-i18n="lt.addDo">Add</button>
                                 <button type="button" class="btn btn-sm btn-secondary" id="lt-add-cancel" data-i18n="lt.addCancel">Cancel</button>
                             </div>
+                            <!-- B68: the chosen entries (filled by ltBulkUI) -->
                             <div class="lt-bulk hidden" id="lt-bulk">
-                                <strong id="lt-bulk-count"></strong>
-                                <button type="button" class="btn btn-sm btn-secondary" data-lt-bulk="on" data-i18n="lt.enable">Switch on</button>
-                                <button type="button" class="btn btn-sm btn-secondary" data-lt-bulk="off" data-i18n="lt.disable">Switch off</button>
-                                <span class="lt-bulk-via" id="lt-bulk-via-wrap"><span data-i18n="lt.colVia">Connection</span>: <select id="lt-bulk-via" class="lt-select"></select></span>
-                                <span class="lt-bulk-via"><span data-i18n="lt.colMode">Shared server</span>: <select id="lt-bulk-mode" class="lt-select"><option value="">—</option><option value="fallback" data-i18n="lt.mode_fallback">fallback</option><option value="strict" data-i18n="lt.mode_strict">never</option><option value="equal" data-i18n="lt.mode_equal">equal</option></select></span>
-                                <button type="button" class="btn btn-sm btn-secondary" data-lt-bulk="delete" id="lt-bulk-delete" data-i18n="lt.deleteOwn">Delete own</button>
-                                <button type="button" class="btn btn-sm btn-secondary" data-lt-bulk="reset" data-i18n="lt.reset">Reset to default</button>
-                                <button type="button" class="btn btn-sm btn-secondary" data-lt-bulk="clear" data-i18n="lt.clearSel">Clear selection</button>
+                                <div class="lt-bulk-head"><h4 id="lt-bulk-title" aria-live="polite"></h4>
+                                    <button type="button" class="lt-link" data-lt-bulk="clear"><span aria-hidden="true">✕</span>&nbsp;<span data-i18n="lt.clearSel">Deselect</span></button></div>
+                                <div class="lt-bulk-way" id="lt-bulk-way"></div>
+                                <div class="lt-bulk-btns">
+                                    <button type="button" class="btn btn-primary" data-lt-bulk="via" data-i18n="lt.changeVia">Change connection</button>
+                                    <button type="button" class="btn btn-secondary" data-lt-bulk="off"><span data-i18n="lt.disable">Don't use</span> <span class="lt-n"></span></button>
+                                    <button type="button" class="btn btn-secondary" data-lt-bulk="on"><span data-i18n="lt.enable">Use</span> <span class="lt-n"></span></button>
+                                    <button type="button" class="btn btn-secondary" data-lt-bulk="delete"><span data-i18n="lt.deleteOwn">Delete my entries</span> <span class="lt-n"></span></button>
+                                </div>
                             </div>
                             <div class="lt-note hidden" id="lt-cloud-note" data-i18n="lt.cloudInactive">Automatic list updates are off: the cloud entries are shown, but the router does not use them.</div>
                             <div class="lt-wrap">
                                 <table class="lt-table">
                                     <thead><tr>
-                                        <th class="lt-c-sel"><input type="checkbox" id="lt-sel-all" aria-label="all"></th>
-                                        <th data-lt-sort="v"><span data-i18n="lt.colEntry">Domain / subnet</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="group"><span data-i18n="lt.colGroup">Group</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="kind"><span data-i18n="lt.colType">Type</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="src"><span data-i18n="lt.colSource">Source</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="on"><span data-i18n="lt.colOn">On</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="via" class="lt-c-via"><span data-i18n="lt.colVia">Connection</span> <span class="lt-arrow"></span></th>
-                                        <th data-lt-sort="mode" class="lt-c-mode"><span data-i18n="lt.colMode">Shared server</span> <button type="button" class="lt-help" id="lt-mode-help" aria-label="?">ⓘ</button> <span class="lt-arrow"></span></th>
+                                        <th class="lt-c-sel"><label class="lt-tick"><input type="checkbox" id="lt-sel-all" data-i18n-title="lt.selectAll"></label></th>
+                                        <th class="lt-c-name" data-i18n="lt.colEntry">Site or address</th>
+                                        <th class="lt-c-via"><span data-i18n="lt.colWay">Goes through</span> <button type="button" class="help-q" id="lt-way-help" data-i18n-title="help.what" aria-expanded="false">?</button></th>
+                                        <th class="lt-c-use" data-i18n="lt.colUse">Use</th>
                                     </tr></thead>
                                     <tbody id="lt-body"></tbody>
                                 </table>
                             </div>
-                            <p class="lt-legend" data-i18n="lt.legend">A switched-off entry acts as if it were not in the list. Shift+click selects a range, the box at a group selects the group, the box in the header — everything found.</p>
                         </div>
 
                         <div id="subtab-domains-tcpudp" class="subtab-content hidden">
@@ -956,7 +974,7 @@
                     </div>
                     
                     <!-- B1: lists for the Direct primary / VPN primary modes (mode tab shared with Domains tab) -->
-                    <p class="section-description list-lead" data-i18n-html="lists.leadSubnets">Here are the subnet lists for the Direct primary and VPN primary modes. The mode of each network is set on the main page, in the <a href="#routing-tile" class="list-segments-link" data-goto-segments>“Segments”</a> section.</p>
+                    <p class="section-description list-lead" data-i18n-html="lists.leadSubnets">Here are the subnet lists for the Direct primary and VPN primary modes. The mode of each network is set on the main page, in the <a href="#routing-tile" class="list-segments-link" data-goto-segments>“Home networks”</a> section.</p>
 
                     <div class="list-mode-tabs" role="tablist">
                         <button type="button" class="list-mode-tab active" role="tab" data-list-mode="split" aria-selected="true">
@@ -1236,28 +1254,38 @@
     <!-- Modals -->
     <div id="modal-overlay" class="modal-overlay hidden">
         <!-- B44 stage 3: dedicated groups of servers for chosen entries -->
-        <div id="lt-multi-modal" class="modal hidden">
+        <!-- B68: the connection of the chosen entries (filled by ltmRender) -->
+        <div id="lt-multi-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lt-multi-title">
             <div class="modal-header">
-                <h3 data-i18n="lt.multiTitle">Several servers</h3>
-                <button class="modal-close" data-close>&times;</button>
+                <h3 id="lt-multi-title" data-i18n="dlg.title">Connection</h3>
+                <button class="modal-close" data-close data-i18n-title="dialog.cancel">&times;</button>
             </div>
             <div class="modal-body">
-                <!-- B65: how the ticked servers are used — by speed or in the order set below -->
-                <div class="multi-strategy" id="lt-multi-way" role="radiogroup">
-                    <button type="button" class="multi-strategy-btn active" role="radio" aria-checked="true" data-way="fastest" data-i18n="lt.wayFastest">Fastest</button>
-                    <button type="button" class="multi-strategy-btn" role="radio" aria-checked="false" data-way="prio" data-i18n="lt.wayPrio">By priority</button>
+                <h4 id="lt-multi-for"></h4>
+                <div class="lt-bulk-way ltm-now" id="lt-multi-now"></div>
+                <div id="lt-multi-main" role="radiogroup" aria-labelledby="lt-multi-for"></div>
+                <div id="lt-multi-own">
+                    <div id="lt-multi-servers">
+                    <!-- B65: how the ticked servers are used — in the order set below or by speed -->
+                    <div class="multi-strategy lt-seg" id="lt-multi-way" role="radiogroup">
+                        <button type="button" class="multi-strategy-btn active" role="radio" aria-checked="true" data-way="prio" data-i18n="lt.wayPrio">In order</button>
+                        <button type="button" class="multi-strategy-btn" role="radio" aria-checked="false" data-way="fastest" data-i18n="lt.wayFastest">Fastest</button>
+                    </div>
+                    <p class="ltm-note" id="lt-multi-hint"></p>
+                    <label class="lt-multi-tol"><span data-i18n="lt.tolLabel">Switch to another server of this set when it is faster by</span> <select id="lt-multi-tol" class="lt-select"></select></label>
+                    <div id="lt-multi-picked" class="ltm-list ltm-picked"></div>
+                    <h4 data-i18n="dlg.add">Add servers</h4>
+                    <div class="ltm-filter">
+                        <input type="search" id="lt-multi-search" data-i18n-placeholder="dlg.search" placeholder="Search" autocomplete="off">
+                        <select id="lt-multi-flag" class="lt-select" data-i18n-title="lt.flagTitle" title="Country, by the flag in the name"></select>
+                    </div>
+                    <div id="lt-multi-list" class="ltm-list"></div>
+                    </div>
+                    <div id="lt-multi-role" role="radiogroup"></div>
                 </div>
-                <p class="section-description" id="lt-multi-hint"></p>
-                <div id="lt-multi-picked" class="ltm-list ltm-picked"></div>
-                <div class="ltm-filter">
-                    <input type="search" id="lt-multi-search" data-i18n-placeholder="lt.multiSearch" placeholder="Search by name" autocomplete="off">
-                    <select id="lt-multi-flag" class="lt-select" data-i18n-title="lt.flagTitle" title="Country, by the flag in the name"></select>
-                </div>
-                <div id="lt-multi-list" class="ltm-list"></div>
-                <label class="lt-multi-tol"><span data-i18n="lt.tolLabel">Switch to another server of this set when it is faster by</span> <select id="lt-multi-tol" class="lt-select"></select></label>
-                <div class="validation-message" id="lt-multi-msg"></div>
             </div>
             <div class="modal-footer">
+                <div class="ltm-lift hidden" id="lt-multi-lift" role="status"></div>
                 <button type="button" class="btn btn-secondary" data-close data-i18n="dialog.cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="lt-multi-save" data-i18n="domains.save">Save</button>
             </div>
@@ -1361,13 +1389,47 @@
                         </select>
                     </div>
                     
+                    <div class="form-group">
+                        <label for="ss-plugin" data-i18n="configModal.ssPlugin">Disguise of the connection</label>
+                        <select id="ss-plugin" name="ss_plugin">
+                            <option value="" data-i18n="configModal.ssPluginNone">None, plain Shadowsocks</option>
+                            <option value="v2ray-plugin" data-i18n="configModal.ssPluginV2ray">As a website (v2ray-plugin)</option>
+                            <option value="obfs-local" data-i18n="configModal.ssPluginObfs">As web traffic (simple-obfs)</option>
+                        </select>
+                        <small class="form-hint" data-i18n="configModal.ssPluginHint">Must be the same as on the server. A link fills this in by itself.</small>
+                        <div id="ss-plugin-options" class="tls-options hidden">
+                            <div class="form-group">
+                                <label for="ss-plugin-host" data-i18n="configModal.ssPluginHost">Name of the website to look like</label>
+                                <input type="text" id="ss-plugin-host" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="example.com">
+                            </div>
+                            <div class="form-group" id="ss-plugin-path-group">
+                                <label for="ss-plugin-path" data-i18n="configModal.ssPluginPath">Path on the website</label>
+                                <input type="text" id="ss-plugin-path" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="/ws">
+                            </div>
+                            <div class="form-group checkbox-group">
+                                <label class="checkbox">
+                                    <input type="checkbox" id="ss-plugin-tls">
+                                    <span class="checkmark"></span>
+                                    <span data-i18n="configModal.ssPluginTls">Secure website (HTTPS)</span>
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label for="ss-plugin-extra" data-i18n="configModal.ssPluginExtra">Other settings of the disguise</label>
+                                <input type="text" id="ss-plugin-extra" autocapitalize="off" autocorrect="off" spellcheck="false">
+                                <small class="form-hint" data-i18n="configModal.ssPluginExtraHint">As the owner of the server gave them, separated by “;”. Usually nothing to change here.</small>
+                            </div>
+                        </div>
+                    </div>
+                    
                     <div class="form-group checkbox-group">
                         <label class="checkbox">
                             <input type="checkbox" id="ss-udp-over-tcp" name="ss_udp_over_tcp">
                             <span class="checkmark"></span>
                             <span data-i18n="configModal.udpOverTcp">UDP over TCP</span>
                         </label>
-                        <small class="form-hint" data-i18n="configModal.udpOverTcpHint">Enable if server does not support native UDP. Disable for better VoIP performance (WhatsApp calls on PC).</small>
+                        <small class="form-hint" id="ss-udp-hint" data-i18n="configModal.udpOverTcpHint">Enable if server does not support native UDP. Disable for better VoIP performance (WhatsApp calls on PC).</small>
+                        <small class="form-hint hidden" id="ss-plugin-udp-hint" data-i18n="configModal.ssPluginUdpHint">Keep it on with this disguise: calls, games and some video do not work without it.</small>
+                        <small class="form-hint hidden" id="ss-obfs-udp-hint" data-i18n="configModal.ssObfsUdpHint">With this disguise usually off: calls and games go to the server directly, not disguised. Turn it on only if the owner of the server says it can do this.</small>
                     </div>
                 </div>
                 
@@ -1719,6 +1781,7 @@
                 </div>
                 
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-danger hidden" id="config-delete-btn" data-i18n="home.deleteServer">Delete the server</button>
                     <button type="button" class="btn btn-secondary" data-close data-i18n="modal.cancel">Cancel</button>
                     <button type="submit" class="btn btn-primary" data-i18n="modal.save">Save</button>
                 </div>

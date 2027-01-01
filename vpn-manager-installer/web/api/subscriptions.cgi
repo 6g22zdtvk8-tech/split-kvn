@@ -456,6 +456,35 @@ $line"
     echo "$result"
 }
 
+# B74: the plugin of a server of the SIP008 form, nothing when there is none
+SS_PLUGIN_JQ='def ss_plugin: if (.plugin // "") == "" then {} else {plugin: .plugin, plugin_opts: (.plugin_opts // "")} + (if .plugin == "v2ray-plugin" then {udp_over_tcp: true} else {} end) end; '
+
+# B74: the plugin of a Clash proxy, as more fields of its JSON. Clash writes the settings as
+# "plugin-opts:" with lines below it or as {mode: websocket, host: ...}
+clash_ss_plugin() {
+    local plugin=$(printf '%s\n' "$1" | sed -n 's/^[[:space:]-]*plugin:[[:space:]]*//p' | head -1 | tr -d "\"'[:space:]")
+    [ -n "$plugin" ] || return 0
+    local lines=$(printf '%s\n' "$1" | sed -n '/plugin-opts:/,$p' | sed 's/^.*plugin-opts:[[:space:]]*//' | tr '{},' '\n\n\n')
+    local mode=$(clash_opt mode) host=$(clash_opt host) path=$(clash_opt path) tls=$(clash_opt tls) mux=$(clash_opt mux) opts=""
+    # UDP inside TCP: as the file says, else only for v2ray-plugin (see parse_ss_url)
+    local uot=$(printf '%s\n' "$1" | sed -n 's/^[[:space:]-]*udp-over-tcp:[[:space:]]*\([a-z]*\).*/\1/p' | head -1)
+    [ -z "$uot" ] && [ "$plugin" = v2ray-plugin ] && uot=true
+    if [ "$plugin" = obfs ]; then
+        plugin=obfs-local
+        opts="obfs=${mode:-http}${host:+;obfs-host=$host}"
+    else
+        [ "$tls" = true ] && tls=";tls" || tls=""
+        case "$mux" in false|0) mux=";mux=0" ;; *) mux="" ;; esac
+        opts="mode=${mode:-websocket}${host:+;host=$host}${path:+;path=$path}$tls$mux"
+    fi
+    printf ',"plugin":"%s","plugin_opts":"%s"' "$(json_escape "$plugin")" "$(json_escape "$opts")"
+    [ "$uot" = true ] && printf ',"udp_over_tcp":true'
+}
+# one setting from $lines of clash_ss_plugin, ready to stand between ";"
+clash_opt() {
+    printf '%s\n' "$lines" | sed -n "s/^[[:space:]]*$1:[[:space:]]*//p" | head -1 | sed "s/[[:space:]]*\$//; s/^[\"']//; s/[\"']\$//; s/[\\\\;]/\\\\&/g"
+}
+
 # Parse single Clash proxy
 parse_clash_proxy() {
     local proxy_yaml="$1"
@@ -487,6 +516,7 @@ parse_clash_proxy() {
     [ -n "$password" ] && json="$json,\"password\":\"$password\""
     [ -n "$cipher" ] && json="$json,\"method\":\"$cipher\""
     [ -n "$uuid" ] && json="$json,\"uuid\":\"$uuid\""
+    [ "$type" = shadowsocks ] && json="$json$(clash_ss_plugin "$proxy_yaml")"
     json="$json}"
     
     echo "$json"
@@ -508,26 +538,26 @@ parse_subscription_servers() {
     # First check if it's JSON (SIP008 format)
     if echo "$decoded" | jq -e '.servers' >/dev/null 2>&1; then
         # SIP008 format: {"servers": [...]}
-        servers=$(echo "$decoded" | jq -c '[.servers[] | {
+        servers=$(echo "$decoded" | jq -c "$SS_PLUGIN_JQ"'[.servers[] | {
             protocol: "shadowsocks",
             name: .remarks,
             server: .server,
             server_port: .server_port,
             method: .method,
             password: .password
-        }]' 2>/dev/null)
+        } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
         parsed_count=$(json_len "$servers")
     elif echo "$decoded" | jq -e '.server and .method' >/dev/null 2>&1; then
         # Single server format (ssconf:// often returns this)
         local name=$(echo "$decoded" | jq -r '.tag // .remarks // "Server"' 2>/dev/null)
-        servers=$(echo "$decoded" | jq -c '[{
+        servers=$(echo "$decoded" | jq -c "$SS_PLUGIN_JQ"'[{
             protocol: "shadowsocks",
             name: (.tag // .remarks // "Server"),
             server: .server,
             server_port: .server_port,
             method: .method,
             password: .password
-        }]' 2>/dev/null)
+        } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
         parsed_count=1
     elif echo "$decoded" | jq -e '.outbounds' >/dev/null 2>&1; then
         # V2Ray JSON format: {"outbounds": [...]}
@@ -546,7 +576,7 @@ parse_subscription_servers() {
     elif echo "$decoded" | grep -q "^proxies:" 2>/dev/null; then
         # Clash YAML format: proxies: [...]
         # Simple parsing without yq
-        servers=$(parse_clash_yaml "$decoded")
+        servers=$(parse_clash_yaml "$decoded" | ss_plugin_filter)
         parsed_count=$(json_len "$servers")
     else
         # Format: one URL per line
@@ -757,25 +787,25 @@ case "$REQUEST_METHOD" in
                 
                 # Check SIP008 format
                 if echo "$DECODED" | jq -e '.servers' >/dev/null 2>&1; then
-                    SERVERS_JSON=$(echo "$DECODED" | jq -c '[.servers[] | {
+                    SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[.servers[] | {
                         protocol: "shadowsocks",
                         name: (.remarks // .server),
                         server: .server,
                         server_port: .server_port,
                         method: .method,
                         password: .password
-                    }]' 2>/dev/null)
+                    } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                     PARSED_COUNT=$(json_len "$SERVERS_JSON")
                 elif echo "$DECODED" | jq -e '.server and .method' >/dev/null 2>&1; then
                     # Single server format (ssconf:// often returns this)
-                    SERVERS_JSON=$(echo "$DECODED" | jq -c '[{
+                    SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[{
                         protocol: "shadowsocks",
                         name: (.tag // .remarks // "Server"),
                         server: .server,
                         server_port: .server_port,
                         method: .method,
                         password: .password
-                    }]' 2>/dev/null)
+                    } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                     PARSED_COUNT=$(json_len "$SERVERS_JSON")
                 elif echo "$DECODED" | jq -e '.outbounds' >/dev/null 2>&1; then
                     # V2Ray JSON format
@@ -791,7 +821,7 @@ case "$REQUEST_METHOD" in
                     PARSED_COUNT=$(json_len "$SERVERS_JSON")
                 elif echo "$DECODED" | grep -q "^proxies:" 2>/dev/null; then
                     # Clash YAML format
-                    SERVERS_JSON=$(parse_clash_yaml "$DECODED")
+                    SERVERS_JSON=$(parse_clash_yaml "$DECODED" | ss_plugin_filter)
                     PARSED_COUNT=$(json_len "$SERVERS_JSON")
                 else
                     # Format: one URL per line
@@ -904,20 +934,20 @@ case "$REQUEST_METHOD" in
                 SERVERS_JSON="[]"
                 
                 if echo "$DECODED" | jq -e '.servers' >/dev/null 2>&1; then
-                    SERVERS_JSON=$(echo "$DECODED" | jq -c '[.servers[] | {
+                    SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[.servers[] | {
                         protocol: "shadowsocks",
                         name: (.remarks // .server),
                         server: .server,
                         server_port: .server_port
-                    }]' 2>/dev/null)
+                    } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                 elif echo "$DECODED" | jq -e '.server and .method' >/dev/null 2>&1; then
                     # Single server format
-                    SERVERS_JSON=$(echo "$DECODED" | jq -c '[{
+                    SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[{
                         protocol: "shadowsocks",
                         name: (.tag // .remarks // "Server"),
                         server: .server,
                         server_port: .server_port
-                    }]' 2>/dev/null)
+                    } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                 elif echo "$DECODED" | jq -e '.outbounds' >/dev/null 2>&1; then
                     # V2Ray JSON format
                     SERVERS_JSON=$(echo "$DECODED" | jq -c '[.outbounds[] | select(.protocol) | {
@@ -928,7 +958,7 @@ case "$REQUEST_METHOD" in
                     }]' 2>/dev/null)
                 elif echo "$DECODED" | grep -q "^proxies:" 2>/dev/null; then
                     # Clash YAML format
-                    SERVERS_JSON=$(parse_clash_yaml "$DECODED" | jq -c '[.[] | {protocol, name, server, server_port}]' 2>/dev/null)
+                    SERVERS_JSON=$(parse_clash_yaml "$DECODED" | ss_plugin_filter | jq -c '[.[] | {protocol, name, server, server_port}]' 2>/dev/null)
                 else
                     TMP_SERVERS="/tmp/sub_preview_$$"
                     echo "[]" > "$TMP_SERVERS"
@@ -989,24 +1019,24 @@ case "$REQUEST_METHOD" in
                         SERVERS_JSON="[]"
                         
                         if echo "$DECODED" | jq -e '.servers' >/dev/null 2>&1; then
-                            SERVERS_JSON=$(echo "$DECODED" | jq -c '[.servers[] | {
+                            SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[.servers[] | {
                                 protocol: "shadowsocks",
                                 name: (.remarks // .server),
                                 server: .server,
                                 server_port: .server_port,
                                 method: .method,
                                 password: .password
-                            }]' 2>/dev/null)
+                            } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                         elif echo "$DECODED" | jq -e '.server and .method' >/dev/null 2>&1; then
                             # Single server format
-                            SERVERS_JSON=$(echo "$DECODED" | jq -c '[{
+                            SERVERS_JSON=$(echo "$DECODED" | jq -c "$SS_PLUGIN_JQ"'[{
                                 protocol: "shadowsocks",
                                 name: (.tag // .remarks // "Server"),
                                 server: .server,
                                 server_port: .server_port,
                                 method: .method,
                                 password: .password
-                            }]' 2>/dev/null)
+                            } + ss_plugin]' 2>/dev/null | ss_plugin_filter)
                         elif echo "$DECODED" | jq -e '.outbounds' >/dev/null 2>&1; then
                             # V2Ray JSON format
                             SERVERS_JSON=$(echo "$DECODED" | jq -c '[.outbounds[] | select(.protocol) | {
@@ -1020,7 +1050,7 @@ case "$REQUEST_METHOD" in
                             }]' 2>/dev/null)
                         elif echo "$DECODED" | grep -q "^proxies:" 2>/dev/null; then
                             # Clash YAML format
-                            SERVERS_JSON=$(parse_clash_yaml "$DECODED")
+                            SERVERS_JSON=$(parse_clash_yaml "$DECODED" | ss_plugin_filter)
                         else
                             TMP_SERVERS="/tmp/sub_refresh_$$"
                             echo "[]" > "$TMP_SERVERS"
